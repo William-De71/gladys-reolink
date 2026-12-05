@@ -2,6 +2,10 @@
 # titles (`chore(deps): …`) release nothing on their own; an SDK update that
 # matters to users is released with the next `feat` or `fix`.
 #
+# npm weekly on Monday morning, Actions monthly (on the 1st): one PR for the
+# version updates, one for the security fixes, and only npm versions released
+# at least 7 days ago.
+#
 # The Docker base image is left out on purpose: `node:24-alpine` is a moving
 # tag, pulled fresh by every release build, and moving to the next Node major
 # is a deliberate change (Dockerfile, CI matrix and `engines` together).
@@ -11,16 +15,30 @@ updates:
     directory: /
     schedule:
       interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Paris
     commit-message:
       prefix: chore
       include: scope
+    cooldown:
+      default-days: 7
     groups:
-      dev-dependencies:
-        dependency-type: development
+      security:
+        applies-to: security-updates
+        patterns: ['*']
+      npm:
+        applies-to: version-updates
+        patterns: ['*']
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+      time: '06:00'
+      timezone: Europe/Paris
+    groups:
+      actions:
+        patterns: ['*']
     commit-message:
       prefix: ci
