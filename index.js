@@ -30,6 +30,7 @@ import {
 import { captureImage } from './src/reolink/snapshot.js';
 import { EventWatcher } from './src/reolink/events.js';
 import { SessionPool } from './src/reolink/sessions.js';
+import { sweepLocalNetwork } from './src/reolink/sweep.js';
 import { BatteryGuard } from './src/reolink/batteryGuard.js';
 import { ReolinkAuthError } from './src/reolink/api.js';
 import {
@@ -49,6 +50,8 @@ import {
   testOk,
   testFailed,
   apiUnreachable,
+  apiOff,
+  joinMessages,
   presetList,
   refreshResult,
 } from './src/messages.js';
@@ -345,10 +348,25 @@ function noCameraMessage(report, fallback = MESSAGES.noCameraFound) {
   if (report.authRefused.length > 0) {
     return MESSAGES.testAuthRefused;
   }
+  const parts = [];
   if (report.unreachable.length > 0) {
-    return apiUnreachable(report.unreachable);
+    parts.push(apiUnreachable(report.unreachable));
   }
-  return fallback;
+  if (report.apiOff.length > 0) {
+    parts.push(apiOff(report.apiOff));
+  }
+  return parts.length > 0 ? joinMessages(...parts) : fallback;
+}
+
+/**
+ * The discovery options of the configuration: the network sweep only when the
+ * user turned it on.
+ * @returns {object} The options of `buildDiscoveredDevices`.
+ * @example
+ * await buildDiscoveredDevices(gladys, config, report, discoveryOptions());
+ */
+function discoveryOptions() {
+  return { sweep: config.network_sweep ? sweepLocalNetwork : null };
 }
 
 /**
@@ -366,7 +384,7 @@ async function publishDevices() {
   }
 
   const report = newDiscoveryReport();
-  const devices = await buildDiscoveredDevices(gladys, config, report);
+  const devices = await buildDiscoveredDevices(gladys, config, report, discoveryOptions());
   await gladys.publishDiscoveredDevices(devices);
 
   // Declare the battery models to the guard right away. It must know a camera
@@ -635,7 +653,7 @@ gladys.onAction('test_connection', async () => {
     }
 
     const report = newDiscoveryReport();
-    const devices = await buildDiscoveredDevices(gladys, config, report);
+    const devices = await buildDiscoveredDevices(gladys, config, report, discoveryOptions());
     if (devices.length === 0) {
       fail(noCameraMessage(report, MESSAGES.testNoAnswer));
     }
@@ -649,7 +667,10 @@ gladys.onAction('test_connection', async () => {
         devices.map((device) => describeCamera(device, language)).join(', '),
       ]),
     );
-    return testOk(devices.length, details);
+    // Cameras found, and others there with HTTP and HTTPS off: say so too.
+    return report.apiOff.length > 0
+      ? joinMessages(testOk(devices.length, details), apiOff(report.apiOff))
+      : testOk(devices.length, details);
   } catch (e) {
     if (e instanceof ActionFailure) {
       throw e;

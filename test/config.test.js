@@ -183,3 +183,12 @@ test('the ONVIF option accepts every shape a checkbox may be stored in', () => {
   assert.equal(normalizeConfig({ onvif_events: 'true' }).onvif_events, true);
   assert.equal(normalizeConfig({ onvif_events: 'nonsense' }).onvif_events, true);
 });
+
+test('the network sweep is off unless the user turns it on', () => {
+  // Hundreds of connections across the network look like a port scan: never
+  // without the user's say.
+  assert.equal(normalizeConfig({}).network_sweep, false, 'off by default');
+  assert.equal(normalizeConfig({ network_sweep: 'nonsense' }).network_sweep, false);
+  assert.equal(normalizeConfig({ network_sweep: true }).network_sweep, true);
+  assert.equal(normalizeConfig({ network_sweep: 'true' }).network_sweep, true);
+});

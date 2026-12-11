@@ -23,6 +23,9 @@ export const DEFAULT_CONFIG = {
   // serve it. On by default: it is strictly better when it works, and the poll
   // takes over by itself when it does not.
   onvif_events: true,
+  // Off by default: the sweep sends hundreds of connections across the local
+  // network, which an intrusion detection system takes for a port scan.
+  network_sweep: false,
   capture_timeout: 12, // seconds, before giving up on a capture
   image_refresh_interval: 60, // seconds, between two automatic captures (wired)
   // Battery cameras get their OWN interval: the wired one exists to keep a
@@ -198,6 +201,7 @@ export function normalizeConfig(raw = {}) {
     rtsp_stream: RTSP_STREAMS[quality],
     event_poll_interval: numberOrDefault(raw.event_poll_interval, 'event_poll_interval'),
     onvif_events: booleanOrDefault(raw.onvif_events, 'onvif_events'),
+    network_sweep: booleanOrDefault(raw.network_sweep, 'network_sweep'),
     capture_timeout: numberOrDefault(raw.capture_timeout, 'capture_timeout'),
     image_refresh_interval: numberOrDefault(raw.image_refresh_interval, 'image_refresh_interval'),
     battery_image_refresh_interval: numberOrDefault(

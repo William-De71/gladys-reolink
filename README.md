@@ -65,6 +65,7 @@ The integration declares no dashboard widget of its own: cameras use the camera 
 flowchart LR
   G[(Gladys)] -- "UDP broadcast, port 2000" --> N((local network))
   N -- "answers" --> D[discovery]
+  I -- "sweep, if turned on: GetDevInfo on 80/443, app port 9000, no password" --> N
   D --> R[capabilities, channels, RTSP and ONVIF ports]
   R -- "publishDiscoveredDevices" --> G
   C[Wired camera] -- "HTTP API: Snap, states, commands" --> I[integration]
@@ -88,6 +89,11 @@ sequenceDiagram
   G->>I: scan request
   I->>G: scanNetwork udp-active-broadcast (port 2000)
   G-->>I: answering addresses
+  opt Search the whole local network (off by default)
+    I->>G: scanNetwork ssdp (to learn the local network)
+    G-->>I: addresses of the neighbours
+    I->>C: on every address, without password, GetDevInfo (80/443) and app port (9000)
+  end
   I->>C: GetDevInfo, GetAbility, GetAiState, GetEnc, GetNetPort
   I->>G: publishDiscoveredDevices (one device per camera)
   U->>G: Add the camera
@@ -200,8 +206,7 @@ camera has recharged.
 
 `local` only. The integration reaches every camera on the local network, over its documented HTTP API, ONVIF and
 RTSP; it never calls a Reolink server. Discovery goes through Gladys, which broadcasts on UDP port 2000 on the
-integration's behalf (a container never receives a LAN broadcast). Cameras on another VLAN can be entered by
-address.
+integration's behalf (a container never receives a LAN broadcast). With the **Search the whole local network** option, off by default, the integration also asks every address of the local network, without sending any password, for its HTTP API (80, 443) and for the port of the Reolink app (9000, to name the cameras whose HTTP and HTTPS are off): up to three /24 networks, learnt from the addresses already known and from an SSDP search run by Gladys, declared for this purpose only. Cameras on another VLAN can be entered by address.
 
 ## Development
 
@@ -253,16 +258,16 @@ flowchart LR
 
 ## Troubleshooting
 
-| Symptom                                         | Likely cause                                                                       |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------- |
-| No camera found by the scan                     | broadcast filtered or another VLAN: enter the address under Camera addresses       |
-| "Connection refused" in the test                | wrong password, or a guest account that cannot read the camera settings            |
-| Live video does not start                       | RTSP is off on the camera: enable it in the Reolink app, then scan again           |
-| Detections arrive several seconds late          | the camera is polled: ONVIF off, battery model or behind a hub (see the test)      |
-| The dashboard image is frozen                   | battery camera paused by the guard (look at its level), or a long refresh interval |
-| The spotlight switches itself off               | the lighting schedule of the camera; Gladys widens it only while it keeps it on    |
-| A saved position is missing from Preset         | positions are read at discovery: scan again after saving one                       |
-| No "Charging" on a battery camera added earlier | new feature: Discover → Scan, then **Update** the camera                           |
+| Symptom                                         | Likely cause                                                                                                                                                            |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No camera found by the scan                     | broadcast filtered: turn on Search the whole local network; HTTP and HTTPS off: turn them on in the Reolink app; another VLAN: enter the address under Camera addresses |
+| "Connection refused" in the test                | wrong password, or a guest account that cannot read the camera settings                                                                                                 |
+| Live video does not start                       | RTSP is off on the camera: enable it in the Reolink app, then scan again                                                                                                |
+| Detections arrive several seconds late          | the camera is polled: ONVIF off, battery model or behind a hub (see the test)                                                                                           |
+| The dashboard image is frozen                   | battery camera paused by the guard (look at its level), or a long refresh interval                                                                                      |
+| The spotlight switches itself off               | the lighting schedule of the camera; Gladys widens it only while it keeps it on                                                                                         |
+| A saved position is missing from Preset         | positions are read at discovery: scan again after saving one                                                                                                            |
+| No "Charging" on a battery camera added earlier | new feature: Discover → Scan, then **Update** the camera                                                                                                                |
 
 Detailed logs: set the environment variable `DEBUG=gladys-integration-sdk` on the container.
 
