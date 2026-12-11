@@ -210,15 +210,25 @@ export async function searchBatteryCameras(
       await askAddresses(addresses, { timeoutMs, port, replyPort });
       const { replies, error } = await relay;
       if (!error) {
-        return readRelayedReplies(replies, addresses);
+        const found = readRelayedReplies(replies, addresses);
+        // Said at every search: when a camera is missing, this tells whether
+        // its answer never reached Gladys or was not one.
+        const sources = [...new Set(replies.map((reply) => reply.source_ip))];
+        logger.info(
+          `Battery camera search: Gladys heard ${replies.length} message(s) on UDP ${replyPort}` +
+            `${sources.length > 0 ? ` from ${sources.join(', ')}` : ''}, ${found.length} battery camera(s)`,
+        );
+        return found;
       }
     }
     const { error } = await relay;
-    logger.debug(
-      `Gladys did not listen for the battery cameras' answers (${error.message}): only the sleeping ones can be found`,
+    logger.info(
+      `Battery camera search: Gladys did not listen on UDP ${replyPort} (${error.message}), the integration listens itself: only sleeping cameras can answer`,
     );
   }
-  return askAddresses(addresses, { timeoutMs, port });
+  const found = await askAddresses(addresses, { timeoutMs, port });
+  logger.info(`Battery camera search: ${found.length} battery camera(s) answered the integration`);
+  return found;
 }
 
 /**
