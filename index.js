@@ -340,7 +340,9 @@ const watcher = new EventWatcher({
  *
  * A camera that answered but refused the password, or one that is there but
  * keeps its API closed, each have a precise fix; only when nothing at all
- * answered is the generic message the honest one.
+ * answered is the generic message the honest one. When no camera was seen at
+ * all and the network search is off, it is suggested: it finds the cameras the
+ * broadcast misses.
  * @param {object} report - What discovery recorded (see `newDiscoveryReport`).
  * @param {object} [fallback] - The message when nothing more precise applies.
  * @returns {object} The multi-language message.
@@ -349,7 +351,9 @@ const watcher = new EventWatcher({
  */
 function noCameraMessage(report, fallback = MESSAGES.noCameraFound) {
   const parts = reportMessages(report);
-  return parts.length > 0 ? joinMessages(...parts) : fallback;
+  const message = parts.length > 0 ? joinMessages(...parts) : fallback;
+  const cameraSeen = report.authRefused.length > 0 || report.passwordNeeded.length > 0;
+  return config.network_sweep || cameraSeen ? message : joinMessages(message, MESSAGES.sweepHint);
 }
 
 /**

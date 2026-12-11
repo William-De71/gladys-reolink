@@ -49,6 +49,12 @@ export function fail(message) {
  * Values (camera names, error codes) are never translated.
  */
 export const MESSAGES = {
+  sweepHint: {
+    en: 'You can also turn on the search of the whole local network, in the Advanced section.',
+    fr: 'Vous pouvez aussi activer la recherche sur tout le réseau local, dans la section Avancé.',
+    de: 'Sie können auch die Suche im gesamten lokalen Netzwerk einschalten, im Bereich „Erweitert“.',
+    es: 'También puede activar la búsqueda en toda la red local, en la sección Avanzado.',
+  },
   notConfigured: {
     en: 'Fill in the username and password of your cameras to find them.',
     fr: "Renseignez l'identifiant et le mot de passe de vos caméras pour les trouver.",
