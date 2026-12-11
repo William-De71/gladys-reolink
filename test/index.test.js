@@ -19,7 +19,7 @@ import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
 import { buildDevice } from '../src/devices.js';
 import { fakeGladys, fakeApi } from './helpers/fakeGladys.js';
 import { SAMPLE_CAMERAS } from './helpers/samples.js';
-import { MESSAGES } from '../src/messages.js';
+import { MESSAGES, apiOff } from '../src/messages.js';
 
 const IMAGE = 'image/jpg;base64,/9j/AAAA';
 
@@ -63,9 +63,16 @@ mock.module('../src/reolink/sessions.js', {
     },
   },
 });
-// The network sweep would ask real addresses: it finds nothing here.
+// The network sweep would ask real addresses: it answers what a test sets in
+// `sweep.result`, and counts its runs.
+const sweep = { runs: 0, result: { api: [], apiOff: [] } };
 mock.module('../src/reolink/sweep.js', {
-  namedExports: { sweepLocalNetwork: async () => [] },
+  namedExports: {
+    sweepLocalNetwork: async () => {
+      sweep.runs += 1;
+      return sweep.result;
+    },
+  },
 });
 mock.module('../src/reolink/snapshot.js', {
   namedExports: { captureImage: async () => IMAGE },
@@ -160,7 +167,26 @@ test('with no camera created, refreshing the images and listing the presets fail
 });
 
 test('a connection test where no camera answers fails in red', async () => {
+  const runs = sweep.runs;
   const ack = await gladys.fake.action('test_connection');
   assert.equal(ack.success, false);
   assert.deepEqual(ack.error, MESSAGES.testNoAnswer);
+  // Off by default: nothing is swept unless the user turns it on.
+  assert.equal(sweep.runs, runs);
+});
+
+test('with the sweep on, a Reolink found with HTTP and HTTPS off is named in red', async () => {
+  const saved = gladys.fake.config;
+  gladys.fake.config = { ...saved, network_sweep: true };
+  sweep.result = { api: [], apiOff: ['192.168.1.119'] };
+  try {
+    const runs = sweep.runs;
+    const ack = await gladys.fake.action('test_connection');
+    assert.equal(sweep.runs, runs + 1);
+    assert.equal(ack.success, false);
+    assert.deepEqual(ack.error, apiOff(['192.168.1.119']));
+  } finally {
+    gladys.fake.config = saved;
+    sweep.result = { api: [], apiOff: [] };
+  }
 });

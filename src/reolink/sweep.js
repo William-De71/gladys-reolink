@@ -19,14 +19,23 @@
 // router or another device must never receive the camera credentials. The
 // probe is `GetDevInfo` without a token: a Reolink API answers it with its
 // usual JSON array, carrying a "please login first" error.
+//
+// A Reolink whose HTTP and HTTPS are off (the default of recent firmwares)
+// still answers the Reolink app on port 9000. The sweep asks that port too,
+// again without a password: such a camera cannot be used, but the user is told
+// where it is and which switch to turn on, instead of a camera never found.
+//
+// Opt-in (`network_sweep`, off by default): hundreds of connections across the
+// network look like a port scan to an intrusion detection system.
 // -----------------------------------------------------------------------------
 
 import http from 'node:http';
 import https from 'node:https';
+import net from 'node:net';
 import { logger } from '@gladysassistant/integration-sdk';
 import { API_PATH, API_PORTS } from './constants.js';
 
-/** How many addresses are asked at once (each on both ports). */
+/** How many addresses are asked at once (each on its three ports). */
 export const SWEEP_CONCURRENCY = 64;
 
 /** Hard limit of one probe, connection and answer included. */
@@ -42,6 +51,25 @@ export const MAX_SUBNETS = 3;
 const MAX_PROBE_BODY_BYTES = 64 * 1024;
 
 const PROBE_BODY = JSON.stringify([{ cmd: 'GetDevInfo', action: 0, param: {} }]);
+
+/** The port of the Reolink app (the "Baichuan" protocol), on by default. */
+export const APP_PORT = 9000;
+
+/** The first four bytes of every Baichuan message. */
+const BAICHUAN_MAGIC = Buffer.from('f0debc0a', 'hex');
+
+/**
+ * The header-only request that opens a Baichuan login, as reolink_aio sends it
+ * to get the nonce (`_get_nonce`: cmd_id 1, message class 1465, no body). The
+ * camera answers with a nonce: no credentials are involved.
+ */
+const NONCE_REQUEST = Buffer.concat([
+  BAICHUAN_MAGIC,
+  Buffer.from([1, 0, 0, 0]), // cmd_id 1 (login), little endian
+  Buffer.from([0, 0, 0, 0]), // body length: none
+  Buffer.from([250, 1, 0, 0]), // channel 250 (the host itself), message id 1
+  Buffer.from('12dc1465', 'hex'), // encryption 12dc, message class 1465
+]);
 
 /**
  * The private /24 an address belongs to, as its first three numbers.
@@ -196,17 +224,57 @@ export function postProbe(url, timeoutMs) {
 }
 
 /**
- * Whether a Reolink API answers on one address, on 80 or 443.
+ * Whether a device answers the Reolink app protocol on port 9000.
+ *
+ * Sends the nonce request and compares the first four bytes of the answer with
+ * the Baichuan magic: any other service on that port (a web interface, PHP-FPM)
+ * answers something else, or nothing.
+ * @param {string} ip - The address.
+ * @param {number} timeoutMs - Hard limit of the whole exchange.
+ * @param {number} [port] - The port, for the tests.
+ * @returns {Promise<boolean>} True when the answer starts with the magic.
+ * @example
+ * await appPortProbe('192.168.1.42', 2000);
+ */
+export function appPortProbe(ip, timeoutMs, port = APP_PORT) {
+  return new Promise((resolve) => {
+    let received = Buffer.alloc(0);
+    const socket = net.connect({ host: ip, port });
+    const timer = setTimeout(() => socket.destroy(), timeoutMs);
+    socket.on('connect', () => socket.write(NONCE_REQUEST));
+    socket.on('data', (chunk) => {
+      received = Buffer.concat([received, chunk]);
+      if (received.length >= BAICHUAN_MAGIC.length) {
+        socket.destroy();
+      }
+    });
+    socket.on('error', () => {});
+    socket.on('close', () => {
+      clearTimeout(timer);
+      resolve(received.subarray(0, BAICHUAN_MAGIC.length).equals(BAICHUAN_MAGIC));
+    });
+  });
+}
+
+/**
+ * What answers on one address: a Reolink API on 80 or 443, or only the
+ * Reolink app on 9000. The three ports are asked at once.
  * @param {string} ip - The address.
  * @param {object} [options] - Test seams.
  * @param {Function} [options.post] - `(url, timeoutMs) => { status, body }`.
+ * @param {Function} [options.appProbe] - `(ip, timeoutMs) => Promise<boolean>`.
  * @param {number} [options.timeoutMs] - Limit of each probe.
- * @returns {Promise<boolean>} True when one of the two ports answers like Reolink.
+ * @returns {Promise<'api'|'app'|null>} `api` when the API answers (the camera
+ * can be used), `app` when only the app port does (HTTP and HTTPS are off),
+ * null when nothing Reolink answers.
  * @example
- * await probeAddress('192.168.1.42');
+ * await probeAddress('192.168.1.42'); // 'api'
  */
-export async function probeAddress(ip, { post = postProbe, timeoutMs = SWEEP_TIMEOUT_MS } = {}) {
-  const answers = await Promise.all(
+export async function probeAddress(
+  ip,
+  { post = postProbe, appProbe = appPortProbe, timeoutMs = SWEEP_TIMEOUT_MS } = {},
+) {
+  const askApi = Promise.all(
     API_PORTS.map(async (endpoint) => {
       const url = new URL(
         API_PATH,
@@ -223,14 +291,23 @@ export async function probeAddress(ip, { post = postProbe, timeoutMs = SWEEP_TIM
       }
     }),
   );
-  return answers.some(Boolean);
+  const [apiAnswers, appAnswered] = await Promise.all([
+    askApi,
+    appProbe(ip, timeoutMs).catch(() => false),
+  ]);
+  if (apiAnswers.some(Boolean)) {
+    return 'api';
+  }
+  return appAnswered ? 'app' : null;
 }
 
 /**
  * Ask every address of some /24 networks.
  * @param {string[]} subnets - The networks, e.g. `['192.168.1']`.
- * @param {Function} probe - `(ip) => Promise<boolean>`.
- * @returns {Promise<string[]>} The addresses that answered, in numeric order.
+ * @param {Function} probe - `(ip) => Promise<'api'|'app'|null>` (see `probeAddress`).
+ * @returns {Promise<{ api: string[], apiOff: string[] }>} The addresses where a
+ * Reolink API answered, and those where only the Reolink app port did, each in
+ * numeric order.
  * @example
  * await sweepSubnets(['192.168.1'], probeAddress);
  */
@@ -238,46 +315,60 @@ export async function sweepSubnets(subnets, probe) {
   const addresses = subnets.flatMap((subnet) =>
     Array.from({ length: 254 }, (_, index) => `${subnet}.${index + 1}`),
   );
-  const found = [];
+  const api = [];
+  const apiOff = [];
   let next = 0;
   async function worker() {
     while (next < addresses.length) {
       const ip = addresses[next];
       next += 1;
-      if (await probe(ip)) {
-        found.push(ip);
+      const answer = await probe(ip);
+      if (answer === 'api') {
+        api.push(ip);
+      } else if (answer === 'app') {
+        apiOff.push(ip);
       }
     }
   }
   await Promise.all(Array.from({ length: SWEEP_CONCURRENCY }, worker));
-  return found.sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
+  const byNumber = (x, y) => x.localeCompare(y, undefined, { numeric: true });
+  return { api: api.sort(byNumber), apiOff: apiOff.sort(byNumber) };
 }
 
 /**
- * Find the Reolink APIs of the local network.
+ * Find the Reolink devices of the local network.
+ *
+ * Logs how long it took at every run, whether discovery or the connection test
+ * called it.
  * @param {object} gladys - The SDK instance, for the SSDP search.
  * @param {string[]} knownAddresses - Addresses already known, whose networks are swept too.
  * @param {object} [options] - Test seams.
- * @param {Function} [options.probe] - `(ip) => Promise<boolean>`.
- * @returns {Promise<string[]>} The addresses where a Reolink API answered.
+ * @param {Function} [options.probe] - `(ip) => Promise<'api'|'app'|null>`.
+ * @returns {Promise<{ api: string[], apiOff: string[] }>} The addresses where a
+ * Reolink API answered, and those of the Reolink devices with HTTP and HTTPS off.
  * @example
- * const addresses = await sweepLocalNetwork(gladys, ['192.168.1.42']);
+ * const { api, apiOff } = await sweepLocalNetwork(gladys, ['192.168.1.42']);
  */
 export async function sweepLocalNetwork(gladys, knownAddresses, { probe = probeAddress } = {}) {
   const neighbours = await neighbourAddresses(gladys);
   const subnets = subnetsOf([...knownAddresses, ...neighbours]).slice(0, MAX_SUBNETS);
   if (subnets.length === 0) {
     logger.info('Network sweep skipped: the local network could not be worked out');
-    return [];
+    return { api: [], apiOff: [] };
   }
   const started = Date.now();
   const found = await sweepSubnets(subnets, probe);
   const networks = subnets.map((subnet) => `${subnet}.x`).join(', ');
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
+  const results = [];
+  if (found.api.length > 0) {
+    results.push(`Reolink API found on ${found.api.join(', ')}`);
+  }
+  if (found.apiOff.length > 0) {
+    results.push(`Reolink with HTTP and HTTPS off on ${found.apiOff.join(', ')}`);
+  }
   logger.info(
-    `Network sweep of ${networks} in ${seconds}s: ${
-      found.length > 0 ? `Reolink API found on ${found.join(', ')}` : 'no Reolink API found'
-    }`,
+    `Network sweep of ${networks} in ${seconds}s: ${results.join('; ') || 'no Reolink found'}`,
   );
   return found;
 }

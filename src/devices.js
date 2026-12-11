@@ -667,13 +667,14 @@ export async function resolveCameras(candidate, config, report = newDiscoveryRep
  *
  * Kept apart from the devices because nothing about it is published: it is what
  * lets the connection test and the integration status say WHY a camera is
- * missing, instead of a generic "no camera found".
- * @returns {{ unreachable: string[], authRefused: string[] }} The empty report.
+ * missing, instead of a generic "no camera found". `apiOff` holds the Reolink
+ * devices the network sweep found with HTTP and HTTPS off.
+ * @returns {{ unreachable: string[], authRefused: string[], apiOff: string[] }} The empty report.
  * @example
  * const report = newDiscoveryReport();
  */
 export function newDiscoveryReport() {
-  return { unreachable: [], authRefused: [] };
+  return { unreachable: [], authRefused: [], apiOff: [] };
 }
 
 /**
@@ -689,7 +690,7 @@ export function newDiscoveryReport() {
  * @param {object} [report] - Filled with the addresses that failed (see
  * `newDiscoveryReport`).
  * @param {object} [options] - Optional sources.
- * @param {Function} [options.sweep] - `(gladys, knownAddresses) => Promise<string[]>`,
+ * @param {Function} [options.sweep] - `(gladys, knownAddresses) => Promise<{ api, apiOff }>`,
  * the network sweep (`sweepLocalNetwork`); left out, nothing is swept.
  * @returns {Promise<object[]>} The devices.
  * @example
@@ -707,6 +708,7 @@ export async function buildDiscoveredDevices(
   const candidates = new Map();
   discovered.forEach((camera) => candidates.set(camera.ip, camera));
 
+  let apiOff = [];
   if (sweep) {
     // The networks to sweep are those of every address already known: typed,
     // found by broadcast, or of a camera created earlier.
@@ -716,9 +718,10 @@ export async function buildDiscoveredDevices(
       ...(gladys.devices || []).map((device) => getParam(device, DEVICE_PARAMS.IP)),
     ].filter(Boolean);
     const swept = await sweep(gladys, known);
-    swept
+    swept.api
       .filter((ip) => !candidates.has(ip))
       .forEach((ip) => candidates.set(ip, { ip, swept: true }));
+    apiOff = swept.apiOff;
   }
   // Added last so a manual entry overwrites the discovered one for that address:
   // it may carry a port the scan could not know about.
@@ -737,6 +740,24 @@ export async function buildDiscoveredDevices(
   const perAddress = await Promise.all(
     [...candidates.values()].map((candidate) => resolveCameras(candidate, config, report)),
   );
+
+  // A Reolink with HTTP and HTTPS off cannot be used, but its owner can fix
+  // that: say where it is. A typed address that the sweep found so is reported
+  // the same way, more precise than "no answer"; one whose login said more (a
+  // refused password) keeps that.
+  for (const ip of apiOff) {
+    const typed = candidates.has(ip);
+    if (typed && !report.unreachable.includes(ip)) {
+      continue;
+    }
+    if (!typed) {
+      logger.warn(
+        `${ip} is a Reolink device (it answers the Reolink app on port 9000), but its HTTP and HTTPS are off. Enable HTTP or HTTPS in the Reolink app (Settings → Network → Advanced → Server settings), RTSP for the live view and ONVIF for instant detections.`,
+      );
+    }
+    report.unreachable = report.unreachable.filter((other) => other !== ip);
+    report.apiOff.push(ip);
+  }
 
   const resolved = dedupePlatformIds(perAddress.flat().filter((camera) => camera !== null));
   return resolved.map((camera) => buildDevice(gladys, camera));

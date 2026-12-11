@@ -140,6 +140,42 @@ export function apiUnreachable(addresses) {
 }
 
 /**
+ * Point out the Reolink devices found with HTTP and HTTPS off.
+ *
+ * They answer the Reolink app, so they ARE there: what is missing is the server
+ * this integration talks to, and the switch is in the Reolink app.
+ * @param {string[]} addresses - The addresses found by the network sweep.
+ * @returns {object} The multi-language message.
+ * @example
+ * apiOff(['192.168.1.42']);
+ */
+export function apiOff(addresses) {
+  const list = addresses.join(', ');
+  return {
+    en: `Reolink device(s) found at ${list}, with HTTP and HTTPS off. In the Reolink app, turn on HTTP or HTTPS (Settings → Network → Advanced → Server settings), plus RTSP for the live view and ONVIF for instant detections.`,
+    fr: `Appareil(s) Reolink trouvé(s) à ${list}, avec HTTP et HTTPS désactivés. Dans l'application Reolink, activez HTTP ou HTTPS (Paramètres → Réseau → Avancé → Paramètres du serveur), ainsi que RTSP pour la vidéo en direct et ONVIF pour les détections instantanées.`,
+    de: `Reolink-Gerät(e) unter ${list} gefunden, mit deaktiviertem HTTP und HTTPS. Aktivieren Sie in der Reolink-App HTTP oder HTTPS (Einstellungen → Netzwerk → Erweitert → Servereinstellungen), dazu RTSP für das Livebild und ONVIF für sofortige Erkennungen.`,
+    es: `Dispositivo(s) Reolink encontrado(s) en ${list}, con HTTP y HTTPS desactivados. En la aplicación Reolink, active HTTP o HTTPS (Ajustes → Red → Avanzado → Ajustes del servidor), además de RTSP para el vídeo en directo y ONVIF para las detecciones instantáneas.`,
+  };
+}
+
+/**
+ * Put several multi-language messages one after the other.
+ * @param {...object} messages - Messages `{ en, fr, de, es }`.
+ * @returns {object} One message, the sentences of each language joined.
+ * @example
+ * joinMessages(apiUnreachable(['192.168.1.42']), apiOff(['192.168.1.43']));
+ */
+export function joinMessages(...messages) {
+  return Object.fromEntries(
+    Object.keys(messages[0]).map((language) => [
+      language,
+      messages.map((message) => message[language]).join(' '),
+    ]),
+  );
+}
+
+/**
  * Build the result of a failed connection test.
  * @param {string} reason - The technical reason, left untranslated.
  * @returns {object} The multi-language message.

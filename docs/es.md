@@ -33,7 +33,9 @@ La prueba de conexión le indica, cámara por cámara, cuándo RTSP está desact
 
 ### Si no se encuentra una cámara
 
-Gladys busca sus cámaras de dos maneras: mediante un broadcast de red y preguntando a cada dirección de su red local, sin enviar ninguna contraseña, por el acceso HTTP o HTTPS de una cámara Reolink. Por tanto, una cámara solo se encuentra si su HTTP o su HTTPS está activado. Una cámara en otra VLAN nunca se encuentra: en ese caso, introduzca su dirección en **Direcciones de las cámaras**, en la sección Avanzado:
+Gladys busca sus cámaras mediante un broadcast de red, que algunos routers filtran. También puede activar **Buscar en toda la red local**, en la sección Avanzado: Gladys pregunta entonces a cada dirección de su red local, sin enviar ninguna contraseña, si hay una cámara Reolink. Se encuentran las cámaras con HTTP o HTTPS activado; las que lo tienen desactivado se señalan (siguen respondiendo a la aplicación Reolink), para que sepa qué activar. Esta opción está desactivada por defecto: envía hasta 762 conexiones cortas por red, que un sistema de detección de intrusiones puede tomar por un escaneo de puertos.
+
+Una cámara en otra VLAN nunca se encuentra: en ese caso, introduzca su dirección en **Direcciones de las cámaras**, en la sección Avanzado:
 
 ```
 192.168.1.42, 192.168.1.43

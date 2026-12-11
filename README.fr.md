@@ -67,7 +67,7 @@ L'intégration ne déclare pas de widget de tableau de bord : les caméras utili
 flowchart LR
   G[(Gladys)] -- "diffusion UDP, port 2000" --> N((réseau local))
   N -- "réponses" --> D[découverte]
-  I -- "balayage : GetDevInfo sur 80/443, sans mot de passe" --> N
+  I -- "balayage, si activé : GetDevInfo sur 80/443, port de l'app 9000, sans mot de passe" --> N
   D --> R[capacités, canaux, ports RTSP et ONVIF]
   R -- "publishDiscoveredDevices" --> G
   C[Caméra filaire] -- "API HTTP : Snap, états, commandes" --> I[intégration]
@@ -91,9 +91,11 @@ sequenceDiagram
   G->>I: demande de scan
   I->>G: scanNetwork udp-active-broadcast (port 2000)
   G-->>I: adresses qui ont répondu
-  I->>G: scanNetwork ssdp (pour connaître le réseau local)
-  G-->>I: adresses des voisins
-  I->>C: GetDevInfo sans mot de passe, sur chaque adresse (80/443)
+  opt Chercher sur tout le réseau local (désactivé par défaut)
+    I->>G: scanNetwork ssdp (pour connaître le réseau local)
+    G-->>I: adresses des voisins
+    I->>C: sur chaque adresse, sans mot de passe, GetDevInfo (80/443) et port de l'app (9000)
+  end
   I->>C: GetDevInfo, GetAbility, GetAiState, GetEnc, GetNetPort
   I->>G: publishDiscoveredDevices (un appareil par caméra)
   U->>G: Ajouter la caméra
@@ -210,9 +212,7 @@ lus dans tous les cas : ce sont eux qui indiquent quand la caméra s'est recharg
 
 `local` uniquement. L'intégration joint chaque caméra sur le réseau local, via son API HTTP documentée, ONVIF et RTSP ;
 elle n'appelle jamais de serveur Reolink. La découverte passe par Gladys, qui diffuse sur le port UDP 2000 pour le
-compte de l'intégration (un conteneur ne reçoit jamais une diffusion du réseau local). L'intégration interroge aussi
-chaque adresse du réseau local sur son API HTTP, sans envoyer de mot de passe : jusqu'à trois réseaux /24, déduits des
-adresses déjà connues et d'une recherche SSDP faite par Gladys. Les caméras d'un autre VLAN peuvent être saisies par
+compte de l'intégration (un conteneur ne reçoit jamais une diffusion du réseau local). Avec l'option **Chercher sur tout le réseau local**, désactivée par défaut, l'intégration interroge aussi chaque adresse du réseau local, sans envoyer de mot de passe, sur son API HTTP (80, 443) et sur le port de l'application Reolink (9000, pour signaler les caméras dont HTTP et HTTPS sont désactivés) : jusqu'à trois réseaux /24, déduits des adresses déjà connues et d'une recherche SSDP faite par Gladys, déclarée uniquement pour cela. Les caméras d'un autre VLAN peuvent être saisies par
 leur adresse.
 
 ## Développement
@@ -265,16 +265,16 @@ flowchart LR
 
 ## Dépannage
 
-| Symptôme                                                  | Cause probable                                                                                        |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Aucune caméra trouvée par le scan                         | HTTP et HTTPS coupés sur la caméra, ou autre VLAN : saisissez l'adresse dans « Adresses des caméras » |
-| « Connexion refusée » au test                             | mauvais mot de passe, ou compte invité qui ne peut pas lire les paramètres de la caméra               |
-| La vidéo en direct ne démarre pas                         | RTSP est désactivé sur la caméra : activez-le dans l'application Reolink, puis rescannez              |
-| Les détections arrivent avec plusieurs secondes de retard | la caméra est interrogée : ONVIF désactivé, modèle sur batterie ou derrière un hub (test)             |
-| L'image du tableau de bord est figée                      | caméra sur batterie mise en pause (regardez son niveau), ou intervalle très long                      |
-| Le projecteur s'éteint tout seul                          | le programme d'éclairage de la caméra ; Gladys ne l'élargit que tant qu'il le garde allumé            |
-| Une position manque dans Preset                           | les positions sont lues à la découverte : rescannez après en avoir enregistré une                     |
-| Pas de « Charging » sur une caméra ajoutée avant          | nouvelle fonctionnalité : Découverte → Scanner, puis **Mettre à jour** la caméra                      |
+| Symptôme                                                  | Cause probable                                                                                                                                                                                    |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Aucune caméra trouvée par le scan                         | broadcast filtré : activez « Chercher sur tout le réseau local » ; HTTP et HTTPS coupés : activez-les dans l'application Reolink ; autre VLAN : saisissez l'adresse dans « Adresses des caméras » |
+| « Connexion refusée » au test                             | mauvais mot de passe, ou compte invité qui ne peut pas lire les paramètres de la caméra                                                                                                           |
+| La vidéo en direct ne démarre pas                         | RTSP est désactivé sur la caméra : activez-le dans l'application Reolink, puis rescannez                                                                                                          |
+| Les détections arrivent avec plusieurs secondes de retard | la caméra est interrogée : ONVIF désactivé, modèle sur batterie ou derrière un hub (test)                                                                                                         |
+| L'image du tableau de bord est figée                      | caméra sur batterie mise en pause (regardez son niveau), ou intervalle très long                                                                                                                  |
+| Le projecteur s'éteint tout seul                          | le programme d'éclairage de la caméra ; Gladys ne l'élargit que tant qu'il le garde allumé                                                                                                        |
+| Une position manque dans Preset                           | les positions sont lues à la découverte : rescannez après en avoir enregistré une                                                                                                                 |
+| Pas de « Charging » sur une caméra ajoutée avant          | nouvelle fonctionnalité : Découverte → Scanner, puis **Mettre à jour** la caméra                                                                                                                  |
 
 Logs détaillés : définissez la variable d'environnement `DEBUG=gladys-integration-sdk` sur le conteneur.
 

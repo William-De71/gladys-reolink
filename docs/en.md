@@ -33,7 +33,9 @@ The connection test tells you, camera by camera, when RTSP is off.
 
 ### If a camera is not found
 
-Gladys looks for your cameras in two ways: with a network broadcast, and by asking every address of your local network, without sending any password, for the HTTP or HTTPS access of a Reolink camera. A camera is therefore only found when its HTTP or HTTPS is on. A camera on another VLAN is never found: in that case, enter its address under **Camera addresses**, in the Advanced section:
+Gladys looks for your cameras with a network broadcast, which some routers filter. You can also turn on **Search the whole local network**, in the Advanced section: Gladys then asks every address of your local network, without sending any password, whether a Reolink camera is there. The cameras whose HTTP or HTTPS is on are found; those where it is off are named (they still answer the Reolink app), so that you know what to turn on. This option is off by default: it sends up to 762 short connections per network, which an intrusion detection system may take for a port scan.
+
+A camera on another VLAN is never found: in that case, enter its address under **Camera addresses**, in the Advanced section:
 
 ```
 192.168.1.42, 192.168.1.43

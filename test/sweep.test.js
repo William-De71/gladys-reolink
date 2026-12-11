@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import http from 'node:http';
+import net from 'node:net';
 import assert from 'node:assert/strict';
 
 import {
@@ -7,23 +8,35 @@ import {
   subnetsOf,
   looksLikeReolinkAnswer,
   postProbe,
+  appPortProbe,
   probeAddress,
   sweepSubnets,
   sweepLocalNetwork,
 } from '../src/reolink/sweep.js';
-import { buildDiscoveredDevices } from '../src/devices.js';
+import { buildDiscoveredDevices, newDiscoveryReport } from '../src/devices.js';
 import { normalizeConfig } from '../src/config.js';
 import { resetDiscoveryCache } from '../src/reolink/discovery.js';
 import { fakeGladys } from './helpers/fakeGladys.js';
 
-// What a Reolink API answers to a command sent without a token.
-const LOGIN_FIRST = JSON.stringify([
-  {
-    cmd: 'GetDevInfo',
-    code: 1,
-    error: { detail: 'please login first', rspCode: -6 },
-  },
-]);
+// What a Reolink Video Doorbell PoE answered over HTTPS to GetDevInfo sent
+// without a token (HTTP 200, served as text/html), byte for byte.
+const LOGIN_FIRST =
+  '[\n   {\n      "cmd" : "GetDevInfo",\n      "code" : 1,\n      "error" : {\n         "detail" : "please login first",\n         "rspCode" : -6\n      }\n   }\n]\n';
+
+// Never the network: the app port probe is answered by the test.
+const noApp = async () => false;
+const appAnswers = async () => true;
+
+/** A loopback TCP server handing each connection to `handler`. */
+async function serveTcp(handler) {
+  const server = net.createServer(handler);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return {
+    port: server.address().port,
+    close: () => new Promise((resolve) => server.close(resolve)),
+    server,
+  };
+}
 
 /** A loopback server answering every request with `handler`. */
 async function serve(handler) {
@@ -74,8 +87,9 @@ test('the probe asks both ports for GetDevInfo, without any password', async () 
       }
       throw new Error('ECONNREFUSED');
     },
+    appProbe: appAnswers,
   });
-  assert.equal(found, true);
+  assert.equal(found, 'api');
   assert.deepEqual(asked.sort(), [
     'http://192.168.1.42/cgi-bin/api.cgi?cmd=GetDevInfo',
     'https://192.168.1.42/cgi-bin/api.cgi?cmd=GetDevInfo',
@@ -85,8 +99,63 @@ test('the probe asks both ports for GetDevInfo, without any password', async () 
 test('an address answering something else, or an error status, is not a camera', async () => {
   const html = async () => ({ status: 200, body: Buffer.from('<html></html>') });
   const notFound = async () => ({ status: 404, body: Buffer.from(LOGIN_FIRST) });
-  assert.equal(await probeAddress('192.168.1.1', { post: html }), false);
-  assert.equal(await probeAddress('192.168.1.1', { post: notFound }), false);
+  assert.equal(await probeAddress('192.168.1.1', { post: html, appProbe: noApp }), null);
+  assert.equal(await probeAddress('192.168.1.1', { post: notFound, appProbe: noApp }), null);
+});
+
+test('a Reolink answering only its app port is told apart, HTTP and HTTPS off', async () => {
+  const refused = async () => {
+    throw new Error('ECONNREFUSED');
+  };
+  let appAsked = null;
+  const found = await probeAddress('192.168.1.119', {
+    post: refused,
+    appProbe: async (ip) => {
+      appAsked = ip;
+      return true;
+    },
+  });
+  assert.equal(found, 'app');
+  assert.equal(appAsked, '192.168.1.119');
+});
+
+test('the app port probe sends the nonce request and recognizes the Baichuan answer', async () => {
+  let request = null;
+  const server = await serveTcp((socket) => {
+    socket.once('data', (chunk) => {
+      request = chunk;
+      // The start of a real answer (192.168.101.119, a Reolink doorbell).
+      socket.end(Buffer.from('f0debc0a010000009e000000fa01000012dd1466', 'hex'));
+    });
+  });
+  try {
+    assert.equal(await appPortProbe('127.0.0.1', 1000, server.port), true);
+    // No credentials: the 20-byte header only, magic, cmd 1, no body, class 1465.
+    assert.equal(request.toString('hex'), 'f0debc0a0100000000000000fa01000012dc1465');
+  } finally {
+    await server.close();
+  }
+});
+
+test('the app port probe refuses any other service, silence and a closed port', async () => {
+  const web = await serveTcp((socket) => {
+    socket.once('data', () => socket.end('HTTP/1.1 400 Bad Request\r\n\r\n'));
+  });
+  // Reads what it is sent, so that the connection can end, and never answers.
+  const silent = await serveTcp((socket) => socket.resume());
+  try {
+    assert.equal(await appPortProbe('127.0.0.1', 1000, web.port), false);
+    const started = Date.now();
+    assert.equal(await appPortProbe('127.0.0.1', 200, silent.port), false);
+    assert.ok(Date.now() - started < 1500);
+  } finally {
+    await silent.close();
+    await web.close();
+  }
+  const closed = await serveTcp(() => {});
+  const { port } = closed;
+  await closed.close();
+  assert.equal(await appPortProbe('127.0.0.1', 1000, port), false);
 });
 
 test('postProbe sends the GetDevInfo batch and reads the answer', async () => {
@@ -143,9 +212,12 @@ test('the sweep asks the 254 addresses of each network and lists the cameras in 
   const asked = [];
   const found = await sweepSubnets(['192.168.1'], async (ip) => {
     asked.push(ip);
-    return ip === '192.168.1.42' || ip === '192.168.1.7';
+    if (ip === '192.168.1.42' || ip === '192.168.1.7') {
+      return 'api';
+    }
+    return ip === '192.168.1.119' ? 'app' : null;
   });
-  assert.deepEqual(found, ['192.168.1.7', '192.168.1.42']);
+  assert.deepEqual(found, { api: ['192.168.1.7', '192.168.1.42'], apiOff: ['192.168.1.119'] });
   assert.equal(asked.length, 254);
   assert.ok(!asked.includes('192.168.1.0'));
   assert.ok(!asked.includes('192.168.1.255'));
@@ -163,7 +235,7 @@ test('the networks swept come from the SSDP neighbours and the known addresses',
   await sweepLocalNetwork(gladys, ['10.0.0.12'], {
     probe: async (ip) => {
       asked.add(ip.split('.').slice(0, 3).join('.'));
-      return false;
+      return null;
     },
   });
   assert.deepEqual(
@@ -185,10 +257,10 @@ test('without any known network, nothing is swept', async () => {
   const found = await sweepLocalNetwork(gladys, ['8.8.8.8', 'camera.local'], {
     probe: async () => {
       probes += 1;
-      return true;
+      return 'api';
     },
   });
-  assert.deepEqual(found, []);
+  assert.deepEqual(found, { api: [], apiOff: [] });
   assert.equal(probes, 0);
 });
 
@@ -202,9 +274,40 @@ test('discovery hands the sweep every address it already knows', async () => {
   const devices = await buildDiscoveredDevices(gladys, config, undefined, {
     sweep: async (_gladys, addresses) => {
       known = addresses;
-      return [];
+      return { api: [], apiOff: [] };
     },
   });
   assert.deepEqual(devices, []);
   assert.deepEqual(known, ['10.1.2.3']);
+});
+
+test('a Reolink swept with HTTP and HTTPS off is reported, never logged into', async () => {
+  resetDiscoveryCache();
+  const config = normalizeConfig({ username: 'admin', password: 'x', camera_addresses: '' });
+  const report = newDiscoveryReport();
+  // The sweep already knows its HTTP and HTTPS are closed: a login attempt
+  // would only add a wait and a second message. 192.0.2.x is reserved for
+  // documentation, so even a regression would reach no device.
+  const devices = await buildDiscoveredDevices(fakeGladys(), config, report, {
+    sweep: async () => ({ api: [], apiOff: ['192.0.2.119'] }),
+  });
+  assert.deepEqual(devices, []);
+  assert.deepEqual(report, { unreachable: [], authRefused: [], apiOff: ['192.0.2.119'] });
+});
+
+test('a typed address the sweep found with HTTP and HTTPS off is reported as such', async () => {
+  resetDiscoveryCache();
+  const closed = await serveTcp(() => {});
+  const { port } = closed;
+  await closed.close();
+  const config = normalizeConfig({
+    username: 'admin',
+    password: 'x',
+    camera_addresses: `127.0.0.1:${port}`,
+  });
+  const report = newDiscoveryReport();
+  await buildDiscoveredDevices(fakeGladys(), config, report, {
+    sweep: async () => ({ api: [], apiOff: ['127.0.0.1'] }),
+  });
+  assert.deepEqual(report, { unreachable: [], authRefused: [], apiOff: ['127.0.0.1'] });
 });

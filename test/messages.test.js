@@ -6,6 +6,8 @@ import {
   testOk,
   testFailed,
   apiUnreachable,
+  apiOff,
+  joinMessages,
   presetList,
   refreshResult,
 } from '../src/messages.js';
@@ -53,5 +55,26 @@ test('the unreachable message names the addresses and the switch to turn on', ()
     // Battery cameras have no such menu: the message must not send their
     // owner looking for it.
     assert.match(message[language], /Home Hub/);
+  }
+});
+
+test('the HTTP-off message names the addresses and every switch to turn on', () => {
+  const message = apiOff(['192.168.1.119', '192.168.1.120']);
+  for (const language of LANGUAGES) {
+    assert.match(message[language], /192\.168\.1\.119, 192\.168\.1\.120/);
+    for (const server of ['HTTPS', 'RTSP', 'ONVIF']) {
+      assert.match(message[language], new RegExp(server));
+    }
+  }
+});
+
+test('joined messages keep each language apart', () => {
+  const joined = joinMessages(apiUnreachable(['10.0.0.2']), apiOff(['10.0.0.3']));
+  assert.deepEqual(Object.keys(joined), LANGUAGES);
+  for (const language of LANGUAGES) {
+    assert.equal(
+      joined[language],
+      `${apiUnreachable(['10.0.0.2'])[language]} ${apiOff(['10.0.0.3'])[language]}`,
+    );
   }
 });
