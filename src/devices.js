@@ -647,7 +647,7 @@ export async function resolveCameras(candidate, config, report = newDiscoveryRep
       // Gladys) leaves the API this integration relies on closed.
       const ports = candidate.port ? `port ${candidate.port}` : 'the HTTP (80) or HTTPS (443) port';
       logger.warn(
-        `${candidate.ip} did not answer on ${ports} (${e.message}). Check the address, and enable HTTP or HTTPS in the Reolink app (Settings → Network → Advanced → Server settings): RTSP alone is not enough.`,
+        `${candidate.ip} did not answer on ${ports} (${e.message}). Check the address, and enable HTTP or HTTPS in the Reolink app (Settings → Network → Advanced → Server settings): RTSP alone is not enough. A battery-powered camera usually has no such menu and needs a Reolink Home Hub.`,
       );
       report.unreachable.push(candidate.ip);
     } else if (candidate.manual) {
