@@ -32,6 +32,10 @@
       "ports": [2000]
     },
     {
+      "type": "udp-broadcast",
+      "ports": [42015]
+    },
+    {
       "type": "ssdp",
       "st": "ssdp:all"
     }

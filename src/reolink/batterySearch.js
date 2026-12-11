@@ -11,19 +11,38 @@
 // The protocol is the one reostream (github.com/VoltTech21/reostream) reads: a
 // 20-byte header (magic, size, a constant 1, a transaction id, a checksum) and
 // an XML body XORed with a keystream derived from the transaction id. The
-// camera answers the port written in the XML, from its port 2015.
+// camera answers the port written in the XML: asleep from its port 2015, awake
+// from any port.
+//
+// The container sits behind the NAT of its Docker bridge, which only lets back
+// the answers coming from the port asked: those of a sleeping camera. An awake
+// camera's answer would be dropped. So Gladys listens for the answers on the
+// host network (`udp-broadcast` of the manifest `network_discovery`, on
+// BATTERY_REPLY_PORT), and the requests ask the cameras to answer there. When
+// Gladys refuses (an install older than that declaration), the container
+// listens itself, and only sleeping cameras are found.
 //
 // Nothing here logs into the camera nor asks it for anything else: the search
 // only tells where battery cameras are.
 // -----------------------------------------------------------------------------
 
 import dgram from 'node:dgram';
+import { logger } from '@gladysassistant/integration-sdk';
 
 /** The UDP port where Reolink battery cameras answer the Reolink app. */
 export const BATTERY_SEARCH_PORT = 2015;
 
 /** How long the answers are awaited, the request being sent twice. */
 export const BATTERY_SEARCH_TIMEOUT_MS = 2500;
+
+/** The port where Gladys listens for the answers (declared in the manifest). */
+export const BATTERY_REPLY_PORT = 42015;
+
+/** How long Gladys listens, in seconds: the requests and their answers fit in. */
+export const RELAY_SECONDS = 4;
+
+/** Left to Gladys to open its listening port before the requests go out. */
+const RELAY_START_MS = 500;
 
 /** The first four bytes of a search message (little endian). */
 const SEARCH_MAGIC = 0x2a87cf3a;
@@ -144,28 +163,104 @@ export function readSearchReply(message) {
   return { battery: level ? Number(level[1]) : null, uid: uid ? uid[1] : null };
 }
 
+/** Sort found cameras by address, numerically. */
+const byNumber = (x, y) => x.ip.localeCompare(y.ip, undefined, { numeric: true });
+
 /**
  * Ask addresses whether a Reolink battery camera is there.
  * @param {string[]} addresses - The addresses to ask.
  * @param {object} [options] - Options.
+ * @param {object} [options.gladys] - The SDK instance, for Gladys to listen
+ * for the answers; left out, the search listens itself.
  * @param {number} [options.timeoutMs] - How long the answers are awaited.
  * @param {number} [options.port] - The port asked (a test seam).
+ * @param {number} [options.replyPort] - Where Gladys listens (a test seam).
+ * @param {number} [options.relaySeconds] - How long Gladys listens.
  * @returns {Promise<{ ip: string, battery: number|null, uid: string|null }[]>}
  * One entry per address that answered, in numeric order.
  * @example
- * await searchBatteryCameras(['192.168.1.42']); // [{ ip: '192.168.1.42', battery: 97, uid: '9527…' }]
+ * await searchBatteryCameras(['192.168.1.42'], { gladys }); // [{ ip: '192.168.1.42', battery: 97, uid: '9527…' }]
  */
-export function searchBatteryCameras(
+export async function searchBatteryCameras(
   addresses,
-  { timeoutMs = BATTERY_SEARCH_TIMEOUT_MS, port = BATTERY_SEARCH_PORT } = {},
+  {
+    gladys = null,
+    timeoutMs = BATTERY_SEARCH_TIMEOUT_MS,
+    port = BATTERY_SEARCH_PORT,
+    replyPort = BATTERY_REPLY_PORT,
+    relaySeconds = RELAY_SECONDS,
+  } = {},
 ) {
+  if (addresses.length === 0) {
+    return [];
+  }
+  if (gladys) {
+    const relay = gladys
+      .scanNetwork('udp-broadcast', { timeoutSeconds: relaySeconds })
+      .then((replies) => ({ replies: replies || [] }))
+      .catch((error) => ({ error }));
+    // A refusal comes at once; a listening Gladys only answers at the end.
+    const early = await Promise.race([
+      relay,
+      new Promise((resolve) => {
+        setTimeout(() => resolve(null), RELAY_START_MS);
+      }),
+    ]);
+    if (!early || !early.error) {
+      await askAddresses(addresses, { timeoutMs, port, replyPort });
+      const { replies, error } = await relay;
+      if (!error) {
+        return readRelayedReplies(replies, addresses);
+      }
+    }
+    const { error } = await relay;
+    logger.debug(
+      `Gladys did not listen for the battery cameras' answers (${error.message}): only the sleeping ones can be found`,
+    );
+  }
+  return askAddresses(addresses, { timeoutMs, port });
+}
+
+/**
+ * The cameras among the answers Gladys heard.
+ * @param {{ source_ip: string, payload_base64: string }[]} replies - What Gladys heard.
+ * @param {string[]} addresses - The addresses asked.
+ * @returns {{ ip: string, battery: number|null, uid: string|null }[]} The cameras, in numeric order.
+ * @example
+ * readRelayedReplies([{ source_ip: '192.168.1.42', payload_base64: '…' }], ['192.168.1.42']);
+ */
+function readRelayedReplies(replies, addresses) {
+  const asked = new Set(addresses);
+  const found = new Map();
+  for (const { source_ip: ip, payload_base64: payload } of replies) {
+    if (!asked.has(ip) || found.has(ip) || typeof payload !== 'string') {
+      continue;
+    }
+    const reply = readSearchReply(Buffer.from(payload, 'base64'));
+    if (reply) {
+      found.set(ip, { ip, ...reply });
+    }
+  }
+  return [...found.values()].sort(byNumber);
+}
+
+/**
+ * Send the search request to each address, twice, and collect the answers that
+ * reach this socket.
+ * @param {string[]} addresses - The addresses to ask.
+ * @param {object} options - Options.
+ * @param {number} options.timeoutMs - How long the answers are awaited.
+ * @param {number} options.port - The port asked.
+ * @param {number} [options.replyPort] - The port the cameras must answer;
+ * left out, this socket's own.
+ * @returns {Promise<{ ip: string, battery: number|null, uid: string|null }[]>} The cameras heard.
+ * @example
+ * await askAddresses(['192.168.1.42'], { timeoutMs: 2500, port: 2015 });
+ */
+function askAddresses(addresses, { timeoutMs, port, replyPort }) {
   const asked = new Set(addresses);
   const found = new Map();
   return new Promise((resolve) => {
-    if (asked.size === 0) {
-      resolve([]);
-      return;
-    }
     const socket = dgram.createSocket('udp4');
     const timers = [];
     let finished = false;
@@ -176,7 +271,6 @@ export function searchBatteryCameras(
       finished = true;
       timers.forEach(clearTimeout);
       socket.close();
-      const byNumber = (x, y) => x.ip.localeCompare(y.ip, undefined, { numeric: true });
       resolve([...found.values()].sort(byNumber));
     };
     // A socket error (no network at all) only means nothing was found.
@@ -192,7 +286,7 @@ export function searchBatteryCameras(
     });
     socket.bind(0, () => {
       const tid = Math.floor(Math.random() * 0xffffffff) >>> 0;
-      const request = buildSearchRequest(tid, socket.address().port);
+      const request = buildSearchRequest(tid, replyPort || socket.address().port);
       // Sent twice: a sleeping camera's Wi-Fi chip may miss the first one.
       const send = () =>
         asked.forEach((ip) => {

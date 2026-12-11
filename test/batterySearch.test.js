@@ -72,3 +72,99 @@ test('a camera answering on the port written in the request is found', async () 
     camera.close();
   }
 });
+
+/**
+ * A fake camera on the loopback. Awake, it answers from another socket than
+ * the one asked, like the real one; asleep, from the one asked.
+ * @param {boolean} awake - Whether it answers from another socket.
+ * @returns {Promise<object>} `{ port, requests, close }`.
+ */
+async function fakeCamera(awake) {
+  const camera = dgram.createSocket('udp4');
+  const other = dgram.createSocket('udp4');
+  const state = { requests: 0 };
+  camera.on('message', (message) => {
+    state.requests += 1;
+    const port = Number(/<port>(\d+)<\/port>/.exec(readSearchMessage(message))[1]);
+    const from = awake ? other : camera;
+    from.send(buildSearchMessage(9, awake ? AWAKE : ASLEEP), port, '127.0.0.1');
+  });
+  await new Promise((resolve) => camera.bind(0, '127.0.0.1', resolve));
+  await new Promise((resolve) => other.bind(0, '127.0.0.1', resolve));
+  return {
+    port: camera.address().port,
+    state,
+    close: () => {
+      camera.close();
+      other.close();
+    },
+  };
+}
+
+/**
+ * A fake Gladys whose passive UDP capture listens on the loopback, like the
+ * core's on the host network.
+ * @returns {Promise<object>} `{ gladys, replyPort, close }`.
+ */
+async function fakeGladysListening() {
+  const listener = dgram.createSocket('udp4');
+  const heard = [];
+  listener.on('message', (payload, from) => {
+    heard.push({
+      source_ip: from.address,
+      source_port: from.port,
+      payload_base64: payload.toString('base64'),
+    });
+  });
+  await new Promise((resolve) => listener.bind(0, '127.0.0.1', resolve));
+  const gladys = {
+    scans: [],
+    async scanNetwork(type, options) {
+      gladys.scans.push({ type, options });
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      return heard;
+    },
+  };
+  return { gladys, replyPort: listener.address().port, close: () => listener.close() };
+}
+
+test('an awake camera, answering from another port, is heard through Gladys', async () => {
+  const camera = await fakeCamera(true);
+  const core = await fakeGladysListening();
+  try {
+    const found = await searchBatteryCameras(['127.0.0.1'], {
+      gladys: core.gladys,
+      port: camera.port,
+      replyPort: core.replyPort,
+      timeoutMs: 300,
+    });
+    assert.deepEqual(found, [{ ip: '127.0.0.1', battery: null, uid: '9527TEST' }]);
+    assert.deepEqual(core.gladys.scans, [
+      { type: 'udp-broadcast', options: { timeoutSeconds: 4 } },
+    ]);
+  } finally {
+    camera.close();
+    core.close();
+  }
+});
+
+test('when Gladys refuses to listen, the search listens itself', async () => {
+  const camera = await fakeCamera(false);
+  const refused = new Error('network_discovery: capture type udp-broadcast is not declared');
+  refused.status = 403;
+  const gladys = {
+    async scanNetwork() {
+      throw refused;
+    },
+  };
+  try {
+    const found = await searchBatteryCameras(['127.0.0.1'], {
+      gladys,
+      port: camera.port,
+      timeoutMs: 300,
+    });
+    assert.deepEqual(found, [{ ip: '127.0.0.1', battery: 97, uid: '9527TEST' }]);
+  } finally {
+    camera.close();
+  }
+});

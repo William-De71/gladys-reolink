@@ -378,7 +378,7 @@ export async function sweepSubnets(subnets, probe) {
  * @param {string[]} knownAddresses - Addresses already known, whose networks are swept too.
  * @param {object} [options] - Test seams.
  * @param {Function} [options.probe] - `(ip) => Promise<'api'|'app'|null>`.
- * @param {Function} [options.search] - `(addresses) => Promise<{ ip, battery }[]>`
+ * @param {Function} [options.search] - `(addresses, { gladys }) => Promise<{ ip, battery }[]>`
  * (see `searchBatteryCameras`).
  * @returns {Promise<{ api: string[], apiOff: string[], battery: object[] }>} The
  * addresses where a Reolink API answered, those of the Reolink devices with
@@ -400,7 +400,7 @@ export async function sweepLocalNetwork(
   const started = Date.now();
   const [tcp, answered] = await Promise.all([
     sweepSubnets(subnets, probe),
-    search(addressesOf(subnets)).catch(() => []),
+    search(addressesOf(subnets), { gladys }).catch(() => []),
   ]);
   // A camera reachable over TCP is handled as such, whatever it answers on UDP.
   const reachable = new Set([...tcp.api, ...tcp.apiOff]);
