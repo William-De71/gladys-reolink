@@ -19,7 +19,7 @@ import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
 import { buildDevice } from '../src/devices.js';
 import { fakeGladys, fakeApi } from './helpers/fakeGladys.js';
 import { SAMPLE_CAMERAS } from './helpers/samples.js';
-import { MESSAGES, apiOff } from '../src/messages.js';
+import { MESSAGES, apiOff, passwordNeeded } from '../src/messages.js';
 
 const IMAGE = 'image/jpg;base64,/9j/AAAA';
 
@@ -209,6 +209,20 @@ test('with the sweep on, a Reolink found with HTTP and HTTPS off is named in red
     assert.equal(sweep.runs, runs + 1);
     assert.equal(ack.success, false);
     assert.deepEqual(ack.error, apiOff(['192.168.1.119']));
+  } finally {
+    gladys.fake.config = saved;
+    sweep.result = { api: [], apiOff: [] };
+  }
+});
+
+test('without a password, the connection test names the cameras the search found', async () => {
+  const saved = gladys.fake.config;
+  gladys.fake.config = { network_sweep: true };
+  sweep.result = { api: ['192.168.1.119'], apiOff: [] };
+  try {
+    const ack = await gladys.fake.action('test_connection');
+    assert.equal(ack.success, false);
+    assert.deepEqual(ack.error, passwordNeeded(['192.168.1.119']));
   } finally {
     gladys.fake.config = saved;
     sweep.result = { api: [], apiOff: [] };
