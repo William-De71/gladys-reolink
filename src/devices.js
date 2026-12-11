@@ -669,13 +669,14 @@ export async function resolveCameras(candidate, config, report = newDiscoveryRep
  * lets the connection test and the integration status say WHY a camera is
  * missing, instead of a generic "no camera found". `apiOff` holds the Reolink
  * devices the network sweep found with HTTP and HTTPS off, `passwordNeeded`
- * the Reolink devices found while no username or password is filled in.
- * @returns {{ unreachable: string[], authRefused: string[], apiOff: string[], passwordNeeded: string[] }} The empty report.
+ * the Reolink devices found while no username or password is filled in,
+ * `batteryOnly` the battery cameras that only answer the Reolink app (`{ ip, battery }`).
+ * @returns {{ unreachable: string[], authRefused: string[], apiOff: string[], passwordNeeded: string[], batteryOnly: object[] }} The empty report.
  * @example
  * const report = newDiscoveryReport();
  */
 export function newDiscoveryReport() {
-  return { unreachable: [], authRefused: [], apiOff: [], passwordNeeded: [] };
+  return { unreachable: [], authRefused: [], apiOff: [], passwordNeeded: [], batteryOnly: [] };
 }
 
 /**
@@ -693,17 +694,58 @@ export function newDiscoveryReport() {
  */
 function reportApiOff(apiOff, candidates, report) {
   for (const ip of apiOff) {
-    const typed = candidates.has(ip);
-    if (typed && !report.unreachable.includes(ip)) {
+    if (!replacesNoAnswer(ip, candidates, report)) {
       continue;
     }
-    if (!typed) {
+    if (!candidates.has(ip)) {
       logger.warn(
         `${ip} is a Reolink device (it answers the Reolink app on port 9000), but its HTTP and HTTPS are off. Enable HTTP or HTTPS in the Reolink app (Settings → Network → Advanced → Server settings), RTSP for the live view and ONVIF for instant detections.`,
       );
     }
     report.unreachable = report.unreachable.filter((other) => other !== ip);
     report.apiOff.push(ip);
+  }
+}
+
+/**
+ * Whether a device found by the sweep is worth reporting: an address nobody
+ * typed, or a typed one that gave no answer (what the sweep found is more
+ * precise). A typed address that said more (a refused password) keeps that.
+ * @param {string} ip - The address.
+ * @param {Map<string, object>} candidates - The addresses logged into.
+ * @param {object} report - The discovery report.
+ * @returns {boolean} True when it replaces nothing better.
+ * @example
+ * replacesNoAnswer('192.168.1.42', candidates, report);
+ */
+function replacesNoAnswer(ip, candidates, report) {
+  return !candidates.has(ip) || report.unreachable.includes(ip);
+}
+
+/**
+ * Record the battery cameras the sweep found, which only answer the Reolink
+ * app: the user learns they were seen, and why they cannot be added.
+ *
+ * One whose UID is that of a camera Gladys already reaches (behind a Home Hub)
+ * is not reported: it is not missing.
+ * @param {{ ip: string, battery: number|null, uid: string|null }[]} cameras - The cameras found.
+ * @param {Map<string, object>} candidates - The addresses logged into.
+ * @param {object} report - The discovery report.
+ * @param {string[]} knownUids - The UIDs of the cameras found or created.
+ * @returns {void}
+ * @example
+ * reportBatteryOnly([{ ip: '192.168.1.42', battery: 97, uid: null }], candidates, report, []);
+ */
+function reportBatteryOnly(cameras, candidates, report, knownUids) {
+  const known = new Set(knownUids.filter(Boolean).map((uid) => String(uid).toUpperCase()));
+  for (const { ip, battery, uid } of cameras) {
+    if (uid && known.has(uid.toUpperCase())) {
+      continue;
+    }
+    if (replacesNoAnswer(ip, candidates, report)) {
+      report.unreachable = report.unreachable.filter((other) => other !== ip);
+      report.batteryOnly.push({ ip, battery });
+    }
   }
 }
 
@@ -739,6 +781,8 @@ export async function buildDiscoveredDevices(
   discovered.forEach((camera) => candidates.set(camera.ip, camera));
 
   let apiOff = [];
+  let batteryCameras = [];
+  const createdUids = (gladys.devices || []).map((device) => getParam(device, DEVICE_PARAMS.UID));
   if (sweep) {
     // The networks to sweep are those of every address already known: typed,
     // found by broadcast, or of a camera created earlier.
@@ -752,6 +796,7 @@ export async function buildDiscoveredDevices(
       .filter((ip) => !candidates.has(ip))
       .forEach((ip) => candidates.set(ip, { ip, swept: true }));
     apiOff = swept.apiOff;
+    batteryCameras = swept.battery || [];
   }
 
   // Without credentials nothing is logged into: what was found is only named,
@@ -759,6 +804,7 @@ export async function buildDiscoveredDevices(
   if (!isConfigured(config)) {
     report.passwordNeeded.push(...candidates.keys());
     reportApiOff(apiOff, candidates, report);
+    reportBatteryOnly(batteryCameras, candidates, report, createdUids);
     return [];
   }
   // Added last so a manual entry overwrites the discovered one for that address:
@@ -782,6 +828,10 @@ export async function buildDiscoveredDevices(
   reportApiOff(apiOff, candidates, report);
 
   const resolved = dedupePlatformIds(perAddress.flat().filter((camera) => camera !== null));
+  reportBatteryOnly(batteryCameras, candidates, report, [
+    ...createdUids,
+    ...resolved.map((camera) => camera.uid),
+  ]);
   return resolved.map((camera) => buildDevice(gladys, camera));
 }
 

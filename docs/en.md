@@ -33,7 +33,7 @@ The connection test tells you, camera by camera, when RTSP is off.
 
 ### If a camera is not found
 
-Gladys looks for your cameras with a network broadcast, which some routers filter. You can also turn on **Search the whole local network**, in the Advanced section: Gladys then asks every address of your local network, without sending any password, whether a Reolink camera is there. The cameras whose HTTP or HTTPS is on are found; those where it is off are named (they still answer the Reolink app), so that you know what to turn on. This option is off by default: it sends up to 762 short connections per network, which an intrusion detection system may take for a port scan. To know which network to ask, Gladys also runs an SSDP search, only when the option is on.
+Gladys looks for your cameras with a network broadcast, which some routers filter. You can also turn on **Search the whole local network**, in the Advanced section: Gladys then asks every address of your local network, without sending any password, whether a Reolink camera is there. The cameras whose HTTP or HTTPS is on are found; those where it is off are named (they still answer the Reolink app), so that you know what to turn on. The battery cameras that only answer the Reolink app are named too, with their battery level: Gladys cannot add them as they are. This option is off by default: it sends up to 762 short connections and 508 small UDP messages per network, which an intrusion detection system may take for a port scan. To know which network to ask, Gladys also runs an SSDP search, only when the option is on.
 
 A camera on another VLAN is never found: in that case, enter its address under **Camera addresses**, in the Advanced section:
 

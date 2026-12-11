@@ -180,6 +180,27 @@ export function passwordNeeded(addresses) {
 }
 
 /**
+ * Point out the battery cameras found, which Gladys cannot add as they are.
+ * @param {{ ip: string, battery: number|null }[]} cameras - The cameras found.
+ * @returns {object} The multi-language message.
+ * @example
+ * batteryOnly([{ ip: '192.168.1.42', battery: 97 }]);
+ */
+export function batteryOnly(cameras) {
+  // English writes "97%", the other three languages "97 %".
+  const list = (word, percent = ' %') =>
+    cameras
+      .map(({ ip, battery }) => (battery === null ? ip : `${ip} (${word} ${battery}${percent})`))
+      .join(', ');
+  return {
+    en: `Reolink battery camera(s) found at ${list('battery', '%')}. They only answer the Reolink app: Gladys cannot add them as they are.`,
+    fr: `Caméra(s) Reolink sur batterie trouvée(s) à ${list('batterie')}. Elles ne répondent qu'à l'application Reolink : Gladys ne peut pas les ajouter telles quelles.`,
+    de: `Reolink-Akkukamera(s) unter ${list('Akku')} gefunden. Sie antworten nur der Reolink-App: Gladys kann sie so nicht hinzufügen.`,
+    es: `Cámara(s) Reolink con batería encontrada(s) en ${list('batería')}. Solo responden a la aplicación Reolink: Gladys no puede añadirlas tal cual.`,
+  };
+}
+
+/**
  * Point out the Reolink devices found with HTTP and HTTPS off.
  *
  * They answer the Reolink app, so they ARE there: what is missing is the server

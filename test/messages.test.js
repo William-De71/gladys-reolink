@@ -9,6 +9,7 @@ import {
   apiOff,
   authRefused,
   passwordNeeded,
+  batteryOnly,
   joinMessages,
   presetList,
   refreshResult,
@@ -88,5 +89,18 @@ test('the password messages name the cameras concerned', () => {
     for (const language of LANGUAGES) {
       assert.match(message[language], /192\.168\.1\.42/);
     }
+  }
+});
+
+test('the battery camera message names each camera and its level', () => {
+  const message = batteryOnly([
+    { ip: '192.168.1.166', battery: 97 },
+    { ip: '192.168.1.167', battery: null },
+  ]);
+  assert.deepEqual(Object.keys(message), LANGUAGES);
+  assert.match(message.en, /192\.168\.1\.166 \(battery 97%\), 192\.168\.1\.167\./);
+  assert.match(message.fr, /192\.168\.1\.166 \(batterie 97 %\), 192\.168\.1\.167\./);
+  for (const language of LANGUAGES) {
+    assert.match(message[language], /97/);
   }
 });

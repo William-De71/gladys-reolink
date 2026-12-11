@@ -53,6 +53,7 @@ import {
   apiOff,
   authRefused,
   passwordNeeded,
+  batteryOnly,
   joinMessages,
   presetList,
   refreshResult,
@@ -372,6 +373,9 @@ function reportMessages(report) {
   }
   if (report.apiOff.length > 0) {
     parts.push(apiOff(report.apiOff));
+  }
+  if (report.batteryOnly.length > 0) {
+    parts.push(batteryOnly(report.batteryOnly));
   }
   return parts;
 }
