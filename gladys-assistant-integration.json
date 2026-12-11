@@ -192,10 +192,10 @@
         "es": "Buscar en toda la red local"
       },
       "description": {
-        "en": "Asks every address of your local network, without sending your password, to find the cameras the usual search misses. Off by default: some network security tools may take it for an attack. Details in the documentation.",
-        "fr": "Interroge chaque adresse de votre réseau local, sans envoyer votre mot de passe, pour trouver les caméras que la recherche habituelle ne voit pas. Désactivé par défaut : certains outils de sécurité réseau peuvent le prendre pour une attaque. Détails dans la documentation.",
-        "de": "Fragt jede Adresse Ihres lokalen Netzwerks ab, ohne Ihr Passwort zu senden, um Kameras zu finden, die die normale Suche nicht sieht. Standardmäßig aus: Manche Netzwerk-Sicherheitswerkzeuge können das für einen Angriff halten. Details in der Dokumentation.",
-        "es": "Pregunta a cada dirección de su red local, sin enviar su contraseña, para encontrar las cámaras que la búsqueda habitual no ve. Desactivado por defecto: algunas herramientas de seguridad de red pueden tomarlo por un ataque. Detalles en la documentación."
+        "en": "Asks every address of your local network to find the cameras the usual search misses. Your password is only sent to the Reolink cameras found. Off by default: some network security tools may take it for an attack. Details in the documentation.",
+        "fr": "Interroge chaque adresse de votre réseau local pour trouver les caméras que la recherche habituelle ne voit pas. Votre mot de passe n'est envoyé qu'aux caméras Reolink trouvées. Désactivé par défaut : certains outils de sécurité réseau peuvent le prendre pour une attaque. Détails dans la documentation.",
+        "de": "Fragt jede Adresse Ihres lokalen Netzwerks ab, um Kameras zu finden, die die normale Suche nicht sieht. Ihr Passwort wird nur an die gefundenen Reolink-Kameras gesendet. Standardmäßig aus: Manche Netzwerk-Sicherheitswerkzeuge können das für einen Angriff halten. Details in der Dokumentation.",
+        "es": "Pregunta a cada dirección de su red local para encontrar las cámaras que la búsqueda habitual no ve. Su contraseña solo se envía a las cámaras Reolink encontradas. Desactivado por defecto: algunas herramientas de seguridad de red pueden tomarlo por un ataque. Detalles en la documentación."
       },
       "required": false,
       "default": false
