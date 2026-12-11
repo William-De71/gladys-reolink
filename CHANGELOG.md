@@ -5,6 +5,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/). This file is generated at
 each release from the Conventional Commits: do not edit it by hand.
 
+## [1.5.1] - 2026-12-11
+
+### Fixed
+
+- make the manifest inside the image readable by Gladys ([#9](https://github.com/William-De71/gladys-reolink/pull/9), [2a1ace2](https://github.com/William-De71/gladys-reolink/commit/2a1ace296587869e9102dc443776ae0ab9a3c9a7))
+- tell battery camera owners they need a Home Hub when a camera does not answer ([#8](https://github.com/William-De71/gladys-reolink/pull/8), [d5b850f](https://github.com/William-De71/gladys-reolink/commit/d5b850f02665840cec59133aa7a11209a7ca1cf7))
+- show the failure messages of the action buttons in red ([#7](https://github.com/William-De71/gladys-reolink/pull/7), [c5d6bdf](https://github.com/William-De71/gladys-reolink/commit/c5d6bdf1d67b03c121c367b854b4482397a3fcb8))
+
 ## [1.5.0] - 2026-10-25
 
 ### Added
@@ -70,6 +78,7 @@ each release from the Conventional Commits: do not edit it by hand.
 
 * hold back the AI detections until Gladys can display them ([68a1d69](https://github.com/William-De71/gladys-reolink/commit/68a1d693911450472b55496c38585fd8019ed89e))
 
+[1.5.1]: https://github.com/William-De71/gladys-reolink/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/William-De71/gladys-reolink/compare/v1.4.2...v1.5.0
 [1.4.2]: https://github.com/William-De71/gladys-reolink/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/William-De71/gladys-reolink/compare/v1.4.0...v1.4.1

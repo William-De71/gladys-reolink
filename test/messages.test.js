@@ -50,5 +50,8 @@ test('the unreachable message names the addresses and the switch to turn on', ()
   for (const language of LANGUAGES) {
     assert.match(message[language], /192\.168\.1\.42, 192\.168\.1\.43/);
     assert.match(message[language], /HTTPS/);
+    // Battery cameras have no such menu: the message must not send their
+    // owner looking for it.
+    assert.match(message[language], /Home Hub/);
   }
 });
