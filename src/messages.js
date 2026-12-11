@@ -88,7 +88,9 @@ export function testOk(count, details) {
  *
  * Its own message rather than "no camera found": the camera is right there,
  * often already streaming over RTSP, and what is missing is one switch in the
- * Reolink app that the user would otherwise never think of.
+ * Reolink app that the user would otherwise never think of. Battery cameras
+ * usually have no such switch at all (no server or port settings in the app):
+ * said too, or their owner looks for a menu that does not exist.
  * @param {string[]} addresses - The addresses that did not answer.
  * @returns {object} The multi-language message.
  * @example
@@ -97,10 +99,10 @@ export function testOk(count, details) {
 export function apiUnreachable(addresses) {
   const list = addresses.join(', ');
   return {
-    en: `No answer from ${list}. Check the address, then in the Reolink app enable HTTP or HTTPS (Settings → Network → Advanced → Server settings): RTSP alone is not enough.`,
-    fr: `Aucune réponse de ${list}. Vérifiez l'adresse, puis dans l'application Reolink activez HTTP ou HTTPS (Paramètres → Réseau → Avancé → Paramètres du serveur) : RTSP seul ne suffit pas.`,
-    de: `Keine Antwort von ${list}. Prüfen Sie die Adresse und aktivieren Sie dann in der Reolink-App HTTP oder HTTPS (Einstellungen → Netzwerk → Erweitert → Servereinstellungen): RTSP allein reicht nicht.`,
-    es: `Sin respuesta de ${list}. Compruebe la dirección y, en la aplicación Reolink, active HTTP o HTTPS (Ajustes → Red → Avanzado → Ajustes del servidor): RTSP por sí solo no basta.`,
+    en: `No answer from ${list}. Check the address, then in the Reolink app enable HTTP or HTTPS (Settings → Network → Advanced → Server settings): RTSP alone is not enough. A battery-powered camera usually has no such menu: it then needs a Reolink Home Hub.`,
+    fr: `Aucune réponse de ${list}. Vérifiez l'adresse, puis dans l'application Reolink activez HTTP ou HTTPS (Paramètres → Réseau → Avancé → Paramètres du serveur) : RTSP seul ne suffit pas. Une caméra sur batterie n'a généralement pas ce menu : il faut alors passer par un Home Hub Reolink.`,
+    de: `Keine Antwort von ${list}. Prüfen Sie die Adresse und aktivieren Sie dann in der Reolink-App HTTP oder HTTPS (Einstellungen → Netzwerk → Erweitert → Servereinstellungen): RTSP allein reicht nicht. Eine Kamera mit Akku hat dieses Menü meist nicht: Sie braucht dann einen Reolink Home Hub.`,
+    es: `Sin respuesta de ${list}. Compruebe la dirección y, en la aplicación Reolink, active HTTP o HTTPS (Ajustes → Red → Avanzado → Ajustes del servidor): RTSP por sí solo no basta. Una cámara con batería no suele tener este menú: necesita entonces un Home Hub de Reolink.`,
   };
 }
 
