@@ -51,6 +51,8 @@ import {
   testFailed,
   apiUnreachable,
   apiOff,
+  authRefused,
+  passwordNeeded,
   joinMessages,
   presetList,
   refreshResult,
@@ -345,17 +347,33 @@ const watcher = new EventWatcher({
  * noCameraMessage(report);
  */
 function noCameraMessage(report, fallback = MESSAGES.noCameraFound) {
-  if (report.authRefused.length > 0) {
-    return MESSAGES.testAuthRefused;
-  }
+  const parts = reportMessages(report);
+  return parts.length > 0 ? joinMessages(...parts) : fallback;
+}
+
+/**
+ * The messages of what discovery found but could not use, each naming its
+ * addresses.
+ * @param {object} report - What discovery recorded (see `newDiscoveryReport`).
+ * @returns {object[]} The multi-language messages, possibly none.
+ * @example
+ * reportMessages(report);
+ */
+function reportMessages(report) {
   const parts = [];
+  if (report.passwordNeeded.length > 0) {
+    parts.push(passwordNeeded(report.passwordNeeded));
+  }
+  if (report.authRefused.length > 0) {
+    parts.push(authRefused(report.authRefused));
+  }
   if (report.unreachable.length > 0) {
     parts.push(apiUnreachable(report.unreachable));
   }
   if (report.apiOff.length > 0) {
     parts.push(apiOff(report.apiOff));
   }
-  return parts.length > 0 ? joinMessages(...parts) : fallback;
+  return parts;
 }
 
 /**
@@ -369,6 +387,29 @@ function discoveryOptions() {
   return { sweep: config.network_sweep ? sweepLocalNetwork : null };
 }
 
+/** The discovery running now, if any: the next one starts after it. */
+let discoveryChain = Promise.resolve();
+
+/**
+ * Find the cameras, one discovery at a time.
+ *
+ * Gladys runs one network scan per integration at a time and refuses the
+ * others. Saving the configuration starts a discovery: a connection test
+ * clicked right after used to run its own alongside, get its SSDP search
+ * refused, have no network to sweep, and fail although the camera was there.
+ * @param {object} report - Filled with the addresses that failed (see `newDiscoveryReport`).
+ * @returns {Promise<object[]>} The devices found.
+ * @example
+ * const devices = await discover(newDiscoveryReport());
+ */
+function discover(report) {
+  const run = discoveryChain.then(() =>
+    buildDiscoveredDevices(gladys, config, report, discoveryOptions()),
+  );
+  discoveryChain = run.catch(() => {});
+  return run;
+}
+
 /**
  * Refresh the configuration, find the cameras and publish them.
  * @returns {Promise<object[]>} The published devices.
@@ -379,12 +420,18 @@ async function publishDevices() {
   config = normalizeConfig(await gladys.getConfig());
 
   if (!isConfigured(config)) {
-    await gladys.setConnectionStatus(false, MESSAGES.notConfigured).catch(() => {});
+    // Searched all the same, without logging in: the status names what was
+    // found and says the password is what is missing.
+    const report = newDiscoveryReport();
+    await discover(report);
+    await gladys
+      .setConnectionStatus(false, noCameraMessage(report, MESSAGES.notConfigured))
+      .catch(() => {});
     return [];
   }
 
   const report = newDiscoveryReport();
-  const devices = await buildDiscoveredDevices(gladys, config, report, discoveryOptions());
+  const devices = await discover(report);
   await gladys.publishDiscoveredDevices(devices);
 
   // Declare the battery models to the guard right away. It must know a camera
@@ -649,11 +696,13 @@ gladys.onAction('test_connection', async () => {
   try {
     config = normalizeConfig(await gladys.getConfig());
     if (!isConfigured(config)) {
-      fail(MESSAGES.testNotConfigured);
+      const report = newDiscoveryReport();
+      await discover(report);
+      fail(noCameraMessage(report, MESSAGES.testNotConfigured));
     }
 
     const report = newDiscoveryReport();
-    const devices = await buildDiscoveredDevices(gladys, config, report, discoveryOptions());
+    const devices = await discover(report);
     if (devices.length === 0) {
       fail(noCameraMessage(report, MESSAGES.testNoAnswer));
     }
@@ -667,10 +716,9 @@ gladys.onAction('test_connection', async () => {
         devices.map((device) => describeCamera(device, language)).join(', '),
       ]),
     );
-    // Cameras found, and others there with HTTP and HTTPS off: say so too.
-    return report.apiOff.length > 0
-      ? joinMessages(testOk(devices.length, details), apiOff(report.apiOff))
-      : testOk(devices.length, details);
+    // Cameras found, and others that could not be used (a different password,
+    // HTTP off): name them too.
+    return joinMessages(testOk(devices.length, details), ...reportMessages(report));
   } catch (e) {
     if (e instanceof ActionFailure) {
       throw e;

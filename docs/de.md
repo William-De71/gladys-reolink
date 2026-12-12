@@ -33,7 +33,7 @@ Der Verbindungstest meldet Kamera für Kamera, wenn RTSP deaktiviert ist.
 
 ### Wenn eine Kamera nicht gefunden wird
 
-Gladys sucht Ihre Kameras per Netzwerk-Broadcast, den manche Router filtern. Sie können zusätzlich **Gesamtes lokales Netzwerk durchsuchen** im Bereich „Erweitert“ einschalten: Gladys fragt dann jede Adresse Ihres lokalen Netzwerks, ohne ein Passwort zu senden, ob dort eine Reolink-Kamera ist. Kameras mit aktiviertem HTTP oder HTTPS werden gefunden; solche, bei denen es deaktiviert ist, werden gemeldet (sie antworten trotzdem der Reolink-App), damit Sie wissen, was zu aktivieren ist. Die Option ist standardmäßig aus: Sie sendet bis zu 762 kurze Verbindungen pro Netzwerk, die ein Intrusion-Detection-System für einen Portscan halten kann.
+Gladys sucht Ihre Kameras per Netzwerk-Broadcast, den manche Router filtern. Sie können zusätzlich **Gesamtes lokales Netzwerk durchsuchen** im Bereich „Erweitert“ einschalten: Gladys fragt dann jede Adresse Ihres lokalen Netzwerks, ohne ein Passwort zu senden, ob dort eine Reolink-Kamera ist. Kameras mit aktiviertem HTTP oder HTTPS werden gefunden; solche, bei denen es deaktiviert ist, werden gemeldet (sie antworten trotzdem der Reolink-App), damit Sie wissen, was zu aktivieren ist. Die Option ist standardmäßig aus: Sie sendet bis zu 762 kurze Verbindungen pro Netzwerk, die ein Intrusion-Detection-System für einen Portscan halten kann. Um zu wissen, welches Netzwerk abgefragt wird, führt Gladys zusätzlich eine SSDP-Suche aus, nur wenn die Option eingeschaltet ist.
 
 Eine Kamera in einem anderen VLAN wird nie gefunden: Geben Sie in diesem Fall ihre Adresse unter **Kameraadressen** im Bereich „Erweitert“ ein:
 
