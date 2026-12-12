@@ -49,6 +49,12 @@ export function fail(message) {
  * Values (camera names, error codes) are never translated.
  */
 export const MESSAGES = {
+  sweepHint: {
+    en: 'You can also turn on the search of the whole local network, in the Advanced section.',
+    fr: 'Vous pouvez aussi activer la recherche sur tout le réseau local, dans la section Avancé.',
+    de: 'Sie können auch die Suche im gesamten lokalen Netzwerk einschalten, im Bereich „Erweitert“.',
+    es: 'También puede activar la búsqueda en toda la red local, en la sección Avanzado.',
+  },
   notConfigured: {
     en: 'Fill in the username and password of your cameras to find them.',
     fr: "Renseignez l'identifiant et le mot de passe de vos caméras pour les trouver.",
@@ -136,6 +142,67 @@ export function apiUnreachable(addresses) {
     fr: `Aucune réponse de ${list}. Vérifiez l'adresse, puis dans l'application Reolink activez HTTP ou HTTPS (Paramètres → Réseau → Avancé → Paramètres du serveur) : RTSP seul ne suffit pas. Une caméra sur batterie n'a généralement pas ce menu : il faut alors passer par un Home Hub Reolink.`,
     de: `Keine Antwort von ${list}. Prüfen Sie die Adresse und aktivieren Sie dann in der Reolink-App HTTP oder HTTPS (Einstellungen → Netzwerk → Erweitert → Servereinstellungen): RTSP allein reicht nicht. Eine Kamera mit Akku hat dieses Menü meist nicht: Sie braucht dann einen Reolink Home Hub.`,
     es: `Sin respuesta de ${list}. Compruebe la dirección y, en la aplicación Reolink, active HTTP o HTTPS (Ajustes → Red → Avanzado → Ajustes del servidor): RTSP por sí solo no basta. Una cámara con batería no suele tener este menú: necesita entonces un Home Hub de Reolink.`,
+  };
+}
+
+/**
+ * Name the cameras that refused the username or password.
+ *
+ * With the addresses: cameras with different passwords otherwise leave a
+ * message that never says which one to fix.
+ * @param {string[]} addresses - The addresses that refused the login.
+ * @returns {object} The multi-language message.
+ * @example
+ * authRefused(['192.168.1.42']);
+ */
+export function authRefused(addresses) {
+  const list = addresses.join(', ');
+  return {
+    en: `Username or password refused by ${list}. Check them, or enter the account of each camera under "Accounts per camera".`,
+    fr: `Identifiant ou mot de passe refusé par ${list}. Vérifiez-les, ou indiquez le compte de chaque caméra dans « Comptes par caméra ».`,
+    de: `Benutzername oder Passwort von ${list} abgelehnt. Prüfen Sie sie, oder geben Sie das Konto jeder Kamera unter „Konten pro Kamera“ ein.`,
+    es: `Usuario o contraseña rechazados por ${list}. Compruébelos, o introduzca la cuenta de cada cámara en «Cuentas por cámara».`,
+  };
+}
+
+/**
+ * Name the cameras found while no username or password is filled in.
+ *
+ * The search needs no password: telling what it found shows that it works,
+ * and what is missing to add the cameras.
+ * @param {string[]} addresses - The addresses where a Reolink answered.
+ * @returns {object} The multi-language message.
+ * @example
+ * passwordNeeded(['192.168.1.42']);
+ */
+export function passwordNeeded(addresses) {
+  const list = addresses.join(', ');
+  return {
+    en: `Reolink camera(s) found at ${list}. Fill in the username and password of your cameras to read what they can do and add them to Gladys.`,
+    fr: `Caméra(s) Reolink trouvée(s) à ${list}. Renseignez l'identifiant et le mot de passe de vos caméras pour lire leurs fonctionnalités et les ajouter à Gladys.`,
+    de: `Reolink-Kamera(s) unter ${list} gefunden. Geben Sie den Benutzernamen und das Passwort Ihrer Kameras ein, um ihre Funktionen zu lesen und sie zu Gladys hinzuzufügen.`,
+    es: `Cámara(s) Reolink encontrada(s) en ${list}. Introduzca el usuario y la contraseña de sus cámaras para leer sus funciones y añadirlas a Gladys.`,
+  };
+}
+
+/**
+ * Point out the battery cameras found, which Gladys cannot add as they are.
+ * @param {{ ip: string, battery: number|null }[]} cameras - The cameras found.
+ * @returns {object} The multi-language message.
+ * @example
+ * batteryOnly([{ ip: '192.168.1.42', battery: 97 }]);
+ */
+export function batteryOnly(cameras) {
+  // English writes "97%", the other three languages "97 %".
+  const list = (word, percent = ' %') =>
+    cameras
+      .map(({ ip, battery }) => (battery === null ? ip : `${ip} (${word} ${battery}${percent})`))
+      .join(', ');
+  return {
+    en: `Reolink battery camera(s) found at ${list('battery', '%')}. They only answer the Reolink app: Gladys cannot add them as they are.`,
+    fr: `Caméra(s) Reolink sur batterie trouvée(s) à ${list('batterie')}. Elles ne répondent qu'à l'application Reolink : Gladys ne peut pas les ajouter telles quelles.`,
+    de: `Reolink-Akkukamera(s) unter ${list('Akku')} gefunden. Sie antworten nur der Reolink-App: Gladys kann sie so nicht hinzufügen.`,
+    es: `Cámara(s) Reolink con batería encontrada(s) en ${list('batería')}. Solo responden a la aplicación Reolink: Gladys no puede añadirlas tal cual.`,
   };
 }
 

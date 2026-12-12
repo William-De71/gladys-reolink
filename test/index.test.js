@@ -19,7 +19,7 @@ import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
 import { buildDevice } from '../src/devices.js';
 import { fakeGladys, fakeApi } from './helpers/fakeGladys.js';
 import { SAMPLE_CAMERAS } from './helpers/samples.js';
-import { MESSAGES, apiOff } from '../src/messages.js';
+import { MESSAGES, apiOff, passwordNeeded, joinMessages } from '../src/messages.js';
 
 const IMAGE = 'image/jpg;base64,/9j/AAAA';
 
@@ -65,11 +65,15 @@ mock.module('../src/reolink/sessions.js', {
 });
 // The network sweep would ask real addresses: it answers what a test sets in
 // `sweep.result`, and counts its runs.
-const sweep = { runs: 0, result: { api: [], apiOff: [] } };
+const sweep = { runs: 0, running: 0, mostAtOnce: 0, result: { api: [], apiOff: [] } };
 mock.module('../src/reolink/sweep.js', {
   namedExports: {
     sweepLocalNetwork: async () => {
       sweep.runs += 1;
+      sweep.running += 1;
+      sweep.mostAtOnce = Math.max(sweep.mostAtOnce, sweep.running);
+      await sleep(20);
+      sweep.running -= 1;
       return sweep.result;
     },
   },
@@ -170,9 +174,30 @@ test('a connection test where no camera answers fails in red', async () => {
   const runs = sweep.runs;
   const ack = await gladys.fake.action('test_connection');
   assert.equal(ack.success, false);
-  assert.deepEqual(ack.error, MESSAGES.testNoAnswer);
+  // The network search, off, is suggested.
+  assert.deepEqual(ack.error, joinMessages(MESSAGES.testNoAnswer, MESSAGES.sweepHint));
   // Off by default: nothing is swept unless the user turns it on.
   assert.equal(sweep.runs, runs);
+});
+
+test('two discoveries asked at once run one after the other', async () => {
+  // Gladys refuses a second network scan while one runs: a test clicked right
+  // after saving the configuration used to lose its SSDP search that way.
+  const saved = gladys.fake.config;
+  gladys.fake.config = { ...saved, network_sweep: true };
+  sweep.mostAtOnce = 0;
+  try {
+    const runs = sweep.runs;
+    await Promise.all([
+      gladys.fake.action('test_connection'),
+      gladys.fake.action('test_connection'),
+      gladys.fake.scanRequest(),
+    ]);
+    assert.equal(sweep.runs, runs + 3);
+    assert.equal(sweep.mostAtOnce, 1);
+  } finally {
+    gladys.fake.config = saved;
+  }
 });
 
 test('with the sweep on, a Reolink found with HTTP and HTTPS off is named in red', async () => {
@@ -185,6 +210,20 @@ test('with the sweep on, a Reolink found with HTTP and HTTPS off is named in red
     assert.equal(sweep.runs, runs + 1);
     assert.equal(ack.success, false);
     assert.deepEqual(ack.error, apiOff(['192.168.1.119']));
+  } finally {
+    gladys.fake.config = saved;
+    sweep.result = { api: [], apiOff: [] };
+  }
+});
+
+test('without a password, the connection test names the cameras the search found', async () => {
+  const saved = gladys.fake.config;
+  gladys.fake.config = { network_sweep: true };
+  sweep.result = { api: ['192.168.1.119'], apiOff: [] };
+  try {
+    const ack = await gladys.fake.action('test_connection');
+    assert.equal(ack.success, false);
+    assert.deepEqual(ack.error, passwordNeeded(['192.168.1.119']));
   } finally {
     gladys.fake.config = saved;
     sweep.result = { api: [], apiOff: [] };

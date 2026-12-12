@@ -12,6 +12,8 @@ import {
   probeAddress,
   sweepSubnets,
   sweepLocalNetwork,
+  neighbourAddresses,
+  resetNeighbours,
 } from '../src/reolink/sweep.js';
 import { buildDiscoveredDevices, newDiscoveryReport } from '../src/devices.js';
 import { normalizeConfig } from '../src/config.js';
@@ -237,6 +239,7 @@ test('the networks swept come from the SSDP neighbours and the known addresses',
       asked.add(ip.split('.').slice(0, 3).join('.'));
       return null;
     },
+    search: async () => [],
   });
   assert.deepEqual(
     scans.map((scan) => scan.type),
@@ -245,7 +248,24 @@ test('the networks swept come from the SSDP neighbours and the known addresses',
   assert.deepEqual([...asked], ['192.168.1', '10.0.0']);
 });
 
+test('a refused SSDP search falls back on the neighbours of the last one', async () => {
+  resetNeighbours();
+  const answering = { scanNetwork: async () => [{ source_ip: '192.168.1.1' }] };
+  const busy = new Error('EXTERNAL_INTEGRATION_SCAN_ALREADY_RUNNING');
+  busy.status = 409;
+  const refusing = {
+    scanNetwork: async () => {
+      throw busy;
+    },
+  };
+  assert.deepEqual(await neighbourAddresses(refusing), []);
+  assert.deepEqual(await neighbourAddresses(answering), ['192.168.1.1']);
+  assert.deepEqual(await neighbourAddresses(refusing), ['192.168.1.1']);
+  resetNeighbours();
+});
+
 test('without any known network, nothing is swept', async () => {
+  resetNeighbours();
   const refused = new Error('Forbidden');
   refused.status = 403;
   const gladys = {
@@ -259,8 +279,9 @@ test('without any known network, nothing is swept', async () => {
       probes += 1;
       return 'api';
     },
+    search: async () => [],
   });
-  assert.deepEqual(found, { api: [], apiOff: [] });
+  assert.deepEqual(found, { api: [], apiOff: [], battery: [] });
   assert.equal(probes, 0);
 });
 
@@ -292,7 +313,13 @@ test('a Reolink swept with HTTP and HTTPS off is reported, never logged into', a
     sweep: async () => ({ api: [], apiOff: ['192.0.2.119'] }),
   });
   assert.deepEqual(devices, []);
-  assert.deepEqual(report, { unreachable: [], authRefused: [], apiOff: ['192.0.2.119'] });
+  assert.deepEqual(report, {
+    unreachable: [],
+    authRefused: [],
+    apiOff: ['192.0.2.119'],
+    passwordNeeded: [],
+    batteryOnly: [],
+  });
 });
 
 test('a typed address the sweep found with HTTP and HTTPS off is reported as such', async () => {
@@ -309,5 +336,87 @@ test('a typed address the sweep found with HTTP and HTTPS off is reported as suc
   await buildDiscoveredDevices(fakeGladys(), config, report, {
     sweep: async () => ({ api: [], apiOff: ['127.0.0.1'] }),
   });
-  assert.deepEqual(report, { unreachable: [], authRefused: [], apiOff: ['127.0.0.1'] });
+  assert.deepEqual(report, {
+    unreachable: [],
+    authRefused: [],
+    apiOff: ['127.0.0.1'],
+    passwordNeeded: [],
+    batteryOnly: [],
+  });
+});
+
+test('without a password, the Reolink devices found are named, never logged into', async () => {
+  resetDiscoveryCache();
+  const config = normalizeConfig({ network_sweep: true });
+  const report = newDiscoveryReport();
+  // 192.0.2.x is reserved for documentation: a login attempt would reach no device.
+  const devices = await buildDiscoveredDevices(fakeGladys(), config, report, {
+    sweep: async () => ({ api: ['192.0.2.42'], apiOff: ['192.0.2.43'] }),
+  });
+  assert.deepEqual(devices, []);
+  assert.deepEqual(report, {
+    unreachable: [],
+    authRefused: [],
+    apiOff: ['192.0.2.43'],
+    passwordNeeded: ['192.0.2.42'],
+    batteryOnly: [],
+  });
+});
+
+test('a battery camera is reported only when it answers no TCP port', async () => {
+  resetNeighbours();
+  const gladys = { scanNetwork: async () => [{ source_ip: '192.168.1.1' }] };
+  let searched = [];
+  const found = await sweepLocalNetwork(gladys, [], {
+    probe: async (ip) => (ip === '192.168.1.119' ? 'api' : null),
+    search: async (addresses) => {
+      searched = addresses;
+      return [
+        { ip: '192.168.1.119', battery: null },
+        { ip: '192.168.1.166', battery: 97 },
+      ];
+    },
+  });
+  assert.equal(searched.length, 254);
+  assert.deepEqual(found, {
+    api: ['192.168.1.119'],
+    apiOff: [],
+    battery: [{ ip: '192.168.1.166', battery: 97 }],
+  });
+  resetNeighbours();
+});
+
+test('the battery cameras found by the sweep are reported, a typed one included', async () => {
+  resetDiscoveryCache();
+  const closed = await serveTcp(() => {});
+  const { port } = closed;
+  await closed.close();
+  const config = normalizeConfig({
+    username: 'admin',
+    password: 'x',
+    camera_addresses: `127.0.0.1:${port}`,
+  });
+  const report = newDiscoveryReport();
+  // A battery camera already created behind a Home Hub is not reported: its
+  // UID is that of a camera Gladys knows.
+  const gladys = fakeGladys({
+    devices: [{ params: [{ name: 'REOLINK_UID', value: '9527HUBCAMERA' }] }],
+  });
+  const devices = await buildDiscoveredDevices(gladys, config, report, {
+    sweep: async () => ({
+      api: [],
+      apiOff: [],
+      battery: [
+        { ip: '127.0.0.1', battery: 97, uid: '9527TEST' },
+        { ip: '192.0.2.167', battery: null, uid: null },
+        { ip: '192.0.2.168', battery: 80, uid: '9527hubcamera' },
+      ],
+    }),
+  });
+  assert.deepEqual(devices, []);
+  assert.deepEqual(report.unreachable, []);
+  assert.deepEqual(report.batteryOnly, [
+    { ip: '127.0.0.1', battery: 97 },
+    { ip: '192.0.2.167', battery: null },
+  ]);
 });
