@@ -369,6 +369,29 @@ function discoveryOptions() {
   return { sweep: config.network_sweep ? sweepLocalNetwork : null };
 }
 
+/** The discovery running now, if any: the next one starts after it. */
+let discoveryChain = Promise.resolve();
+
+/**
+ * Find the cameras, one discovery at a time.
+ *
+ * Gladys runs one network scan per integration at a time and refuses the
+ * others. Saving the configuration starts a discovery: a connection test
+ * clicked right after used to run its own alongside, get its SSDP search
+ * refused, have no network to sweep, and fail although the camera was there.
+ * @param {object} report - Filled with the addresses that failed (see `newDiscoveryReport`).
+ * @returns {Promise<object[]>} The devices found.
+ * @example
+ * const devices = await discover(newDiscoveryReport());
+ */
+function discover(report) {
+  const run = discoveryChain.then(() =>
+    buildDiscoveredDevices(gladys, config, report, discoveryOptions()),
+  );
+  discoveryChain = run.catch(() => {});
+  return run;
+}
+
 /**
  * Refresh the configuration, find the cameras and publish them.
  * @returns {Promise<object[]>} The published devices.
@@ -384,7 +407,7 @@ async function publishDevices() {
   }
 
   const report = newDiscoveryReport();
-  const devices = await buildDiscoveredDevices(gladys, config, report, discoveryOptions());
+  const devices = await discover(report);
   await gladys.publishDiscoveredDevices(devices);
 
   // Declare the battery models to the guard right away. It must know a camera
@@ -653,7 +676,7 @@ gladys.onAction('test_connection', async () => {
     }
 
     const report = newDiscoveryReport();
-    const devices = await buildDiscoveredDevices(gladys, config, report, discoveryOptions());
+    const devices = await discover(report);
     if (devices.length === 0) {
       fail(noCameraMessage(report, MESSAGES.testNoAnswer));
     }

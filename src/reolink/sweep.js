@@ -115,12 +115,26 @@ export function subnetsOf(addresses) {
   return [...counts].sort((x, y) => y[1] - x[1]).map(([subnet]) => subnet);
 }
 
+/** The neighbours found by the last SSDP search that got answers. */
+let lastNeighbours = [];
+
+/**
+ * Forget the neighbours of the previous searches (tests).
+ * @returns {void}
+ * @example
+ * resetNeighbours();
+ */
+export function resetNeighbours() {
+  lastNeighbours = [];
+}
+
 /**
  * The addresses of the devices answering an SSDP search run by Gladys.
  *
  * Failures are swallowed: a core that refuses the scan (an install older than
- * the `ssdp` declaration of the manifest) or a scan running already only
- * leaves the networks of the known addresses.
+ * the `ssdp` declaration of the manifest) or a scan running already leaves the
+ * neighbours of the last search that got answers, then the networks of the
+ * known addresses.
  * @param {object} gladys - The SDK instance.
  * @returns {Promise<string[]>} The source addresses.
  * @example
@@ -129,7 +143,11 @@ export function subnetsOf(addresses) {
 export async function neighbourAddresses(gladys) {
   try {
     const replies = await gladys.scanNetwork('ssdp', { timeoutSeconds: NEIGHBOUR_SCAN_SECONDS });
-    return (replies || []).map((reply) => reply.source_ip).filter(Boolean);
+    const addresses = (replies || []).map((reply) => reply.source_ip).filter(Boolean);
+    if (addresses.length > 0) {
+      lastNeighbours = addresses;
+    }
+    return addresses.length > 0 ? addresses : lastNeighbours;
   } catch (e) {
     if (e.status === 403) {
       logger.warn(
@@ -138,7 +156,7 @@ export async function neighbourAddresses(gladys) {
     } else {
       logger.debug(`The SSDP search for the local network failed: ${e.message}`);
     }
-    return [];
+    return lastNeighbours;
   }
 }
 
