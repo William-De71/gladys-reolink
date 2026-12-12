@@ -32,14 +32,24 @@ import { logger } from '@gladysassistant/integration-sdk';
 /** The UDP port where Reolink battery cameras answer the Reolink app. */
 export const BATTERY_SEARCH_PORT = 2015;
 
-/** How long the answers are awaited, the request being sent twice. */
-export const BATTERY_SEARCH_TIMEOUT_MS = 2500;
+/**
+ * How long the answers are awaited after the first request: a sleeping Solar
+ * Floodlight Cam took 3.1 s to answer.
+ */
+export const BATTERY_SEARCH_TIMEOUT_MS = 6500;
+
+/** When the request is sent again: a sleeping camera's Wi-Fi chip may miss the first one. */
+export const BATTERY_SEARCH_REPEAT_MS = 1250;
 
 /** The port where Gladys listens for the answers (declared in the manifest). */
 export const BATTERY_REPLY_PORT = 42015;
 
-/** How long Gladys listens, in seconds: the requests and their answers fit in. */
-export const RELAY_SECONDS = 4;
+/**
+ * How long Gladys listens, in seconds: the requests, sent from half a second
+ * in, and the answers awaited fit in. The network sweep it runs beside takes
+ * about 8 s on one network, so the search makes nothing longer.
+ */
+export const RELAY_SECONDS = 7;
 
 /** Left to Gladys to open its listening port before the requests go out. */
 const RELAY_START_MS = 500;
@@ -173,6 +183,7 @@ const byNumber = (x, y) => x.ip.localeCompare(y.ip, undefined, { numeric: true }
  * @param {object} [options.gladys] - The SDK instance, for Gladys to listen
  * for the answers; left out, the search listens itself.
  * @param {number} [options.timeoutMs] - How long the answers are awaited.
+ * @param {number} [options.repeatMs] - When the request is sent again.
  * @param {number} [options.port] - The port asked (a test seam).
  * @param {number} [options.replyPort] - Where Gladys listens (a test seam).
  * @param {number} [options.relaySeconds] - How long Gladys listens.
@@ -186,6 +197,7 @@ export async function searchBatteryCameras(
   {
     gladys = null,
     timeoutMs = BATTERY_SEARCH_TIMEOUT_MS,
+    repeatMs = BATTERY_SEARCH_REPEAT_MS,
     port = BATTERY_SEARCH_PORT,
     replyPort = BATTERY_REPLY_PORT,
     relaySeconds = RELAY_SECONDS,
@@ -207,7 +219,7 @@ export async function searchBatteryCameras(
       }),
     ]);
     if (!early || !early.error) {
-      await askAddresses(addresses, { timeoutMs, port, replyPort });
+      await askAddresses(addresses, { timeoutMs, repeatMs, port, replyPort });
       const { replies, error } = await relay;
       if (!error) {
         const found = readRelayedReplies(replies, addresses);
@@ -226,7 +238,7 @@ export async function searchBatteryCameras(
       `Battery camera search: Gladys did not listen on UDP ${replyPort} (${error.message}), the integration listens itself: only sleeping cameras can answer`,
     );
   }
-  const found = await askAddresses(addresses, { timeoutMs, port });
+  const found = await askAddresses(addresses, { timeoutMs, repeatMs, port });
   logger.info(`Battery camera search: ${found.length} battery camera(s) answered the integration`);
   return found;
 }
@@ -260,14 +272,15 @@ function readRelayedReplies(replies, addresses) {
  * @param {string[]} addresses - The addresses to ask.
  * @param {object} options - Options.
  * @param {number} options.timeoutMs - How long the answers are awaited.
+ * @param {number} options.repeatMs - When the request is sent again.
  * @param {number} options.port - The port asked.
  * @param {number} [options.replyPort] - The port the cameras must answer;
  * left out, this socket's own.
  * @returns {Promise<{ ip: string, battery: number|null, uid: string|null }[]>} The cameras heard.
  * @example
- * await askAddresses(['192.168.1.42'], { timeoutMs: 2500, port: 2015 });
+ * await askAddresses(['192.168.1.42'], { timeoutMs: 6500, repeatMs: 1250, port: 2015 });
  */
-function askAddresses(addresses, { timeoutMs, port, replyPort }) {
+function askAddresses(addresses, { timeoutMs, repeatMs, port, replyPort }) {
   const asked = new Set(addresses);
   const found = new Map();
   return new Promise((resolve) => {
@@ -305,7 +318,7 @@ function askAddresses(addresses, { timeoutMs, port, replyPort }) {
           }
         });
       send();
-      timers.push(setTimeout(send, timeoutMs / 2));
+      timers.push(setTimeout(send, repeatMs));
       timers.push(setTimeout(finish, timeoutMs));
     });
   });

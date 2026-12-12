@@ -65,6 +65,7 @@ test('a camera answering on the port written in the request is found', async () 
     const found = await searchBatteryCameras(['127.0.0.1'], {
       port: camera.address().port,
       timeoutMs: 400,
+      repeatMs: 200,
     });
     assert.deepEqual(found, [{ ip: '127.0.0.1', battery: 97, uid: '9527TEST' }]);
     assert.equal(requests, 2);
@@ -137,10 +138,11 @@ test('an awake camera, answering from another port, is heard through Gladys', as
       port: camera.port,
       replyPort: core.replyPort,
       timeoutMs: 300,
+      repeatMs: 150,
     });
     assert.deepEqual(found, [{ ip: '127.0.0.1', battery: null, uid: '9527TEST' }]);
     assert.deepEqual(core.gladys.scans, [
-      { type: 'udp-broadcast', options: { timeoutSeconds: 4 } },
+      { type: 'udp-broadcast', options: { timeoutSeconds: 7 } },
     ]);
   } finally {
     camera.close();
@@ -162,6 +164,7 @@ test('when Gladys refuses to listen, the search listens itself', async () => {
       gladys,
       port: camera.port,
       timeoutMs: 300,
+      repeatMs: 150,
     });
     assert.deepEqual(found, [{ ip: '127.0.0.1', battery: 97, uid: '9527TEST' }]);
   } finally {
