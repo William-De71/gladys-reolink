@@ -25,6 +25,10 @@
 // again without a password: such a camera cannot be used, but the user is told
 // where it is and which switch to turn on, instead of a camera never found.
 //
+// A battery camera on its own opens no TCP port at all: the same addresses are
+// asked on the UDP port where it answers the Reolink app (batterySearch.js),
+// so that the user learns it was seen, and why it cannot be added.
+//
 // Opt-in (`network_sweep`, off by default): hundreds of connections across the
 // network look like a port scan to an intrusion detection system.
 // -----------------------------------------------------------------------------
@@ -34,6 +38,7 @@ import https from 'node:https';
 import net from 'node:net';
 import { logger } from '@gladysassistant/integration-sdk';
 import { API_PATH, API_PORTS } from './constants.js';
+import { searchBatteryCameras } from './batterySearch.js';
 
 /** How many addresses are asked at once (each on its three ports). */
 export const SWEEP_CONCURRENCY = 64;
@@ -115,12 +120,26 @@ export function subnetsOf(addresses) {
   return [...counts].sort((x, y) => y[1] - x[1]).map(([subnet]) => subnet);
 }
 
+/** The neighbours found by the last SSDP search that got answers. */
+let lastNeighbours = [];
+
+/**
+ * Forget the neighbours of the previous searches (tests).
+ * @returns {void}
+ * @example
+ * resetNeighbours();
+ */
+export function resetNeighbours() {
+  lastNeighbours = [];
+}
+
 /**
  * The addresses of the devices answering an SSDP search run by Gladys.
  *
  * Failures are swallowed: a core that refuses the scan (an install older than
- * the `ssdp` declaration of the manifest) or a scan running already only
- * leaves the networks of the known addresses.
+ * the `ssdp` declaration of the manifest) or a scan running already leaves the
+ * neighbours of the last search that got answers, then the networks of the
+ * known addresses.
  * @param {object} gladys - The SDK instance.
  * @returns {Promise<string[]>} The source addresses.
  * @example
@@ -129,7 +148,11 @@ export function subnetsOf(addresses) {
 export async function neighbourAddresses(gladys) {
   try {
     const replies = await gladys.scanNetwork('ssdp', { timeoutSeconds: NEIGHBOUR_SCAN_SECONDS });
-    return (replies || []).map((reply) => reply.source_ip).filter(Boolean);
+    const addresses = (replies || []).map((reply) => reply.source_ip).filter(Boolean);
+    if (addresses.length > 0) {
+      lastNeighbours = addresses;
+    }
+    return addresses.length > 0 ? addresses : lastNeighbours;
   } catch (e) {
     if (e.status === 403) {
       logger.warn(
@@ -138,7 +161,7 @@ export async function neighbourAddresses(gladys) {
     } else {
       logger.debug(`The SSDP search for the local network failed: ${e.message}`);
     }
-    return [];
+    return lastNeighbours;
   }
 }
 
@@ -302,6 +325,19 @@ export async function probeAddress(
 }
 
 /**
+ * Every host address of some /24 networks.
+ * @param {string[]} subnets - The networks, e.g. `['192.168.1']`.
+ * @returns {string[]} Their addresses, `.1` to `.254`.
+ * @example
+ * addressesOf(['192.168.1']); // ['192.168.1.1', …, '192.168.1.254']
+ */
+function addressesOf(subnets) {
+  return subnets.flatMap((subnet) =>
+    Array.from({ length: 254 }, (_, index) => `${subnet}.${index + 1}`),
+  );
+}
+
+/**
  * Ask every address of some /24 networks.
  * @param {string[]} subnets - The networks, e.g. `['192.168.1']`.
  * @param {Function} probe - `(ip) => Promise<'api'|'app'|null>` (see `probeAddress`).
@@ -312,9 +348,7 @@ export async function probeAddress(
  * await sweepSubnets(['192.168.1'], probeAddress);
  */
 export async function sweepSubnets(subnets, probe) {
-  const addresses = subnets.flatMap((subnet) =>
-    Array.from({ length: 254 }, (_, index) => `${subnet}.${index + 1}`),
-  );
+  const addresses = addressesOf(subnets);
   const api = [];
   const apiOff = [];
   let next = 0;
@@ -344,20 +378,33 @@ export async function sweepSubnets(subnets, probe) {
  * @param {string[]} knownAddresses - Addresses already known, whose networks are swept too.
  * @param {object} [options] - Test seams.
  * @param {Function} [options.probe] - `(ip) => Promise<'api'|'app'|null>`.
- * @returns {Promise<{ api: string[], apiOff: string[] }>} The addresses where a
- * Reolink API answered, and those of the Reolink devices with HTTP and HTTPS off.
+ * @param {Function} [options.search] - `(addresses, { gladys }) => Promise<{ ip, battery }[]>`
+ * (see `searchBatteryCameras`).
+ * @returns {Promise<{ api: string[], apiOff: string[], battery: object[] }>} The
+ * addresses where a Reolink API answered, those of the Reolink devices with
+ * HTTP and HTTPS off, and the battery cameras that answer neither (`{ ip, battery }`).
  * @example
- * const { api, apiOff } = await sweepLocalNetwork(gladys, ['192.168.1.42']);
+ * const { api, apiOff, battery } = await sweepLocalNetwork(gladys, ['192.168.1.42']);
  */
-export async function sweepLocalNetwork(gladys, knownAddresses, { probe = probeAddress } = {}) {
+export async function sweepLocalNetwork(
+  gladys,
+  knownAddresses,
+  { probe = probeAddress, search = searchBatteryCameras } = {},
+) {
   const neighbours = await neighbourAddresses(gladys);
   const subnets = subnetsOf([...knownAddresses, ...neighbours]).slice(0, MAX_SUBNETS);
   if (subnets.length === 0) {
     logger.info('Network sweep skipped: the local network could not be worked out');
-    return { api: [], apiOff: [] };
+    return { api: [], apiOff: [], battery: [] };
   }
   const started = Date.now();
-  const found = await sweepSubnets(subnets, probe);
+  const [tcp, answered] = await Promise.all([
+    sweepSubnets(subnets, probe),
+    search(addressesOf(subnets), { gladys }).catch(() => []),
+  ]);
+  // A camera reachable over TCP is handled as such, whatever it answers on UDP.
+  const reachable = new Set([...tcp.api, ...tcp.apiOff]);
+  const found = { ...tcp, battery: answered.filter((entry) => !reachable.has(entry.ip)) };
   const networks = subnets.map((subnet) => `${subnet}.x`).join(', ');
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
   const results = [];
@@ -366,6 +413,12 @@ export async function sweepLocalNetwork(gladys, knownAddresses, { probe = probeA
   }
   if (found.apiOff.length > 0) {
     results.push(`Reolink with HTTP and HTTPS off on ${found.apiOff.join(', ')}`);
+  }
+  if (found.battery.length > 0) {
+    const cameras = found.battery.map((entry) =>
+      entry.battery === null ? entry.ip : `${entry.ip} (battery ${entry.battery}%)`,
+    );
+    results.push(`Reolink battery camera answering only the Reolink app on ${cameras.join(', ')}`);
   }
   logger.info(
     `Network sweep of ${networks} in ${seconds}s: ${results.join('; ') || 'no Reolink found'}`,

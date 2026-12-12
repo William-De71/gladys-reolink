@@ -206,7 +206,7 @@ camera has recharged.
 
 `local` only. The integration reaches every camera on the local network, over its documented HTTP API, ONVIF and
 RTSP; it never calls a Reolink server. Discovery goes through Gladys, which broadcasts on UDP port 2000 on the
-integration's behalf (a container never receives a LAN broadcast). With the **Search the whole local network** option, off by default, the integration also asks every address of the local network, without sending any password, for its HTTP API (80, 443) and for the port of the Reolink app (9000, to name the cameras whose HTTP and HTTPS are off): up to three /24 networks, learnt from the addresses already known and from an SSDP search run by Gladys, declared for this purpose only. Cameras on another VLAN can be entered by address.
+integration's behalf (a container never receives a LAN broadcast). With the **Search the whole local network** option, off by default, the integration also asks every address of the local network, without sending any password, for its HTTP API (80, 443) for the port of the Reolink app (9000, to name the cameras whose HTTP and HTTPS are off), and with the search message of the Reolink app on UDP port 2015 (to name the battery cameras that only answer that app; Gladys listens for their answers on UDP port 42015): up to three /24 networks, learnt from the addresses already known and from an SSDP search run by Gladys, declared for this purpose only. Cameras on another VLAN can be entered by address.
 
 ## Development
 
