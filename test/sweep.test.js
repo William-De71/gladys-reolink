@@ -12,6 +12,8 @@ import {
   probeAddress,
   sweepSubnets,
   sweepLocalNetwork,
+  neighbourAddresses,
+  resetNeighbours,
 } from '../src/reolink/sweep.js';
 import { buildDiscoveredDevices, newDiscoveryReport } from '../src/devices.js';
 import { normalizeConfig } from '../src/config.js';
@@ -245,7 +247,24 @@ test('the networks swept come from the SSDP neighbours and the known addresses',
   assert.deepEqual([...asked], ['192.168.1', '10.0.0']);
 });
 
+test('a refused SSDP search falls back on the neighbours of the last one', async () => {
+  resetNeighbours();
+  const answering = { scanNetwork: async () => [{ source_ip: '192.168.1.1' }] };
+  const busy = new Error('EXTERNAL_INTEGRATION_SCAN_ALREADY_RUNNING');
+  busy.status = 409;
+  const refusing = {
+    scanNetwork: async () => {
+      throw busy;
+    },
+  };
+  assert.deepEqual(await neighbourAddresses(refusing), []);
+  assert.deepEqual(await neighbourAddresses(answering), ['192.168.1.1']);
+  assert.deepEqual(await neighbourAddresses(refusing), ['192.168.1.1']);
+  resetNeighbours();
+});
+
 test('without any known network, nothing is swept', async () => {
+  resetNeighbours();
   const refused = new Error('Forbidden');
   refused.status = 403;
   const gladys = {
