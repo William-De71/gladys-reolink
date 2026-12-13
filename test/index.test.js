@@ -19,7 +19,7 @@ import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
 import { buildDevice } from '../src/devices.js';
 import { fakeGladys, fakeApi } from './helpers/fakeGladys.js';
 import { SAMPLE_CAMERAS } from './helpers/samples.js';
-import { MESSAGES, apiOff, passwordNeeded } from '../src/messages.js';
+import { MESSAGES, apiOff, passwordNeeded, joinMessages } from '../src/messages.js';
 
 const IMAGE = 'image/jpg;base64,/9j/AAAA';
 
@@ -174,7 +174,8 @@ test('a connection test where no camera answers fails in red', async () => {
   const runs = sweep.runs;
   const ack = await gladys.fake.action('test_connection');
   assert.equal(ack.success, false);
-  assert.deepEqual(ack.error, MESSAGES.testNoAnswer);
+  // The network search, off, is suggested.
+  assert.deepEqual(ack.error, joinMessages(MESSAGES.testNoAnswer, MESSAGES.sweepHint));
   // Off by default: nothing is swept unless the user turns it on.
   assert.equal(sweep.runs, runs);
 });
