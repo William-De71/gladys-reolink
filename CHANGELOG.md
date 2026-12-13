@@ -5,6 +5,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/). This file is generated at
 each release from the Conventional Commits: do not edit it by hand.
 
+## [1.8.0] - 2026-12-13
+
+### Added
+
+- suggest the network search when no camera is found ([#15](https://github.com/William-De71/gladys-reolink/pull/15), [0d653af](https://github.com/William-De71/gladys-reolink/commit/0d653af2dee76f9d6b34192d328c1bed4b1d4ae4))
+
 ## [1.7.0] - 2026-12-13
 
 ### Added
@@ -95,6 +101,7 @@ each release from the Conventional Commits: do not edit it by hand.
 
 * hold back the AI detections until Gladys can display them ([68a1d69](https://github.com/William-De71/gladys-reolink/commit/68a1d693911450472b55496c38585fd8019ed89e))
 
+[1.8.0]: https://github.com/William-De71/gladys-reolink/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/William-De71/gladys-reolink/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/William-De71/gladys-reolink/compare/v1.5.1...v1.6.0
 [1.5.1]: https://github.com/William-De71/gladys-reolink/compare/v1.5.0...v1.5.1
