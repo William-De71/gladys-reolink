@@ -35,6 +35,8 @@ Le test de connexion vous signale, caméra par caméra, quand RTSP est désactiv
 
 Gladys cherche vos caméras par un broadcast réseau, que certains routeurs filtrent. Vous pouvez aussi activer **Chercher sur tout le réseau local**, section Avancé : Gladys demande alors à chaque adresse de votre réseau local, sans envoyer de mot de passe, si une caméra Reolink s'y trouve. Les caméras dont HTTP ou HTTPS est activé sont trouvées ; celles où il est désactivé sont signalées (elles répondent quand même à l'application Reolink), pour que vous sachiez quoi activer. Cette option est désactivée par défaut : elle envoie jusqu'à 762 courtes connexions par réseau, qu'un système de détection d'intrusion peut prendre pour un scan de ports. Pour savoir quel réseau interroger, Gladys fait aussi une recherche SSDP, uniquement quand l'option est activée.
 
+La plupart des caméras sur batterie seules (Argus, Solar Floodlight Cam…) ne sont pas trouvées, ni par le broadcast, ni par la recherche sur tout le réseau local : même réveillées, elles n'ouvrent aucun des ports qu'utilise cette intégration et ne répondent qu'à l'application Reolink. Pour en utiliser une dans Gladys, associez-la à un **Home Hub** Reolink (ou à un NVR), puis relancez une recherche : le hub est trouvé, et la caméra devient un appareil à part entière derrière lui.
+
 Une caméra sur un autre VLAN n'est jamais trouvée : saisissez alors son adresse dans **Adresses des caméras**, section Avancé :
 
 ```
