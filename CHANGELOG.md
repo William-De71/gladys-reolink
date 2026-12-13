@@ -5,6 +5,17 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/). This file is generated at
 each release from the Conventional Commits: do not edit it by hand.
 
+## [1.7.0] - 2026-12-13
+
+### Added
+
+- name the cameras found before the password is filled in, and those that refuse it ([#13](https://github.com/William-De71/gladys-reolink/pull/13), [aec94e0](https://github.com/William-De71/gladys-reolink/commit/aec94e060e107e7bad30e37be54b366ede844f4c))
+
+### Fixed
+
+- shorten the description of the "Search the whole local network" option ([#11](https://github.com/William-De71/gladys-reolink/pull/11), [4e931d1](https://github.com/William-De71/gladys-reolink/commit/4e931d11638b4af3424011f7ebf4adfb70615a4d))
+- run one camera discovery at a time ([#12](https://github.com/William-De71/gladys-reolink/pull/12), [00689ce](https://github.com/William-De71/gladys-reolink/commit/00689ce52f6e784bd8326796c7626ed613960147))
+
 ## [1.6.0] - 2026-12-11
 
 ### Added
@@ -84,6 +95,7 @@ each release from the Conventional Commits: do not edit it by hand.
 
 * hold back the AI detections until Gladys can display them ([68a1d69](https://github.com/William-De71/gladys-reolink/commit/68a1d693911450472b55496c38585fd8019ed89e))
 
+[1.7.0]: https://github.com/William-De71/gladys-reolink/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/William-De71/gladys-reolink/compare/v1.5.1...v1.6.0
 [1.5.1]: https://github.com/William-De71/gladys-reolink/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/William-De71/gladys-reolink/compare/v1.4.2...v1.5.0
