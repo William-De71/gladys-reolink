@@ -441,5 +441,37 @@
       },
       "timeout_seconds": 120
     }
+  ],
+  "scene_actions": [
+    {
+      "key": "take_fresh_image",
+      "label": {
+        "en": "Reolink: take a fresh image",
+        "fr": "Reolink : prendre une image fraîche",
+        "de": "Reolink: ein neues Bild aufnehmen",
+        "es": "Reolink: tomar una imagen nueva"
+      },
+      "description": {
+        "en": "Takes a new image of the camera now, for the \"Send a camera image\" action that follows. A battery camera is woken up, unless its battery is below the level where no image is captured.",
+        "fr": "Prend tout de suite une nouvelle image de la caméra, pour l'action « Envoyer une image de caméra » qui suit. Une caméra sur batterie est réveillée, sauf si sa batterie est sous le niveau où aucune image n'est prise.",
+        "de": "Nimmt sofort ein neues Bild der Kamera auf, für die folgende Aktion „Kameraaufnahme senden“. Eine Akkukamera wird geweckt, außer wenn ihr Akku unter der Schwelle liegt, ab der kein Bild mehr aufgenommen wird.",
+        "es": "Toma ahora una nueva imagen de la cámara, para la acción «Enviar una imagen de cámara» que sigue. Una cámara con batería se despierta, salvo si su batería está por debajo del nivel en el que no se toma ninguna imagen."
+      },
+      "timeout_seconds": 60,
+      "fields": [
+        {
+          "key": "camera",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Camera",
+            "fr": "Caméra",
+            "de": "Kamera",
+            "es": "Cámara"
+          },
+          "required": true
+        }
+      ]
+    }
   ]
 }

@@ -91,6 +91,10 @@ Les détections de personne, de véhicule et d'animal apparaissent comme des dé
 
 Le bouton de la sonnette apparaît comme une fonctionnalité **Sonnette** : le tableau de bord affiche « Sonne » pendant un appel, puis l'heure du dernier, et l'éditeur de scènes propose **« Si la sonnette sonne »**.
 
+### Une image fraîche dans une scène
+
+L'éditeur de scènes propose **« Reolink : prendre une image fraîche »** : elle prend tout de suite une nouvelle image de la caméra choisie. Placez-la juste avant **« Envoyer une image de caméra »**, par exemple « quand on sonne, prendre une image fraîche de la sonnette et me l'envoyer » : sans elle, l'image envoyée est la dernière prise, qui peut dater de plusieurs minutes. Une caméra sur batterie est réveillée pour l'occasion, sauf si sa batterie est sous le niveau où aucune image n'est prise (voir Protection de la batterie).
+
 ### Caméras motorisées (PTZ)
 
 - **Déplacement** affiche des flèches sur le tableau de bord. Chaque appui déplace la caméra d'un petit pas, qui s'arrête de lui-même — une scène qui envoie un mouvement ne laisse jamais la caméra tourner. Une caméra dotée seulement d'un zoom n'a que les boutons de zoom.

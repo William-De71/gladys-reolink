@@ -91,6 +91,10 @@ Die Personen-, Fahrzeug- und Tiererkennungen erscheinen als Bewegungsmelder name
 
 Der Klingelknopf erscheint als Funktion **Türklingel**: Das Dashboard zeigt während eines Klingelns „Klingelt“, danach die Uhrzeit des letzten Klingelns, und der Szenen-Editor bietet **„Wenn die Türklingel klingelt“** an.
 
+### Ein neues Bild in einer Szene
+
+Der Szenen-Editor bietet **„Reolink: ein neues Bild aufnehmen“**: Die Aktion nimmt sofort ein neues Bild der gewählten Kamera auf. Setzen Sie sie direkt vor **„Kameraaufnahme senden“**, zum Beispiel „wenn es klingelt, ein neues Bild der Türklingel aufnehmen und mir senden“: Ohne sie wird das zuletzt aufgenommene Bild gesendet, das mehrere Minuten alt sein kann. Eine Akkukamera wird dafür geweckt, außer wenn ihr Akku unter der Schwelle liegt, ab der kein Bild mehr aufgenommen wird (siehe Akkuschutz).
+
 ### Motorisierte Kameras (PTZ)
 
 - **Bewegen** zeigt Pfeile im Dashboard. Jeder Druck bewegt die Kamera um einen kleinen Schritt, der von selbst stoppt — eine Szene, die eine Bewegung sendet, lässt die Kamera nie weiterdrehen. Eine Kamera mit reinem Zoomobjektiv erhält nur die Zoomtasten.

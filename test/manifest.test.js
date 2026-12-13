@@ -183,6 +183,22 @@ test('every action the manifest declares is handled by the code', async () => {
   }
 });
 
+test('every scene action the manifest declares is handled by the code', async () => {
+  // A scene card that does nothing fails every scene using it, silently.
+  const source = readFileSync(new URL('../index.js', import.meta.url), 'utf-8');
+  for (const action of manifest.scene_actions ?? []) {
+    assert.match(
+      source,
+      new RegExp(`onSceneAction\\('${action.key}'`),
+      `the scene action "${action.key}" has no handler`,
+    );
+    assert.ok(
+      action.timeout_seconds >= 5 && action.timeout_seconds <= 120,
+      `${action.key}: timeout_seconds must be 5-120`,
+    );
+  }
+});
+
 test('every text of the manifest exists in the four languages of Gladys', () => {
   // A field translated in English only shows up in English in a German
   // interface; this keeps a new field from shipping half-translated.
