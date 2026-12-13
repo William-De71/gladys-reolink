@@ -34,7 +34,7 @@ import { buildRtspUrl, readCodecs, readNetPorts } from './reolink/rtsp.js';
 import { listPresets } from './reolink/commands.js';
 import { discoverCameras } from './reolink/discovery.js';
 import { listChannels, isMultiChannelHost } from './reolink/channels.js';
-import { resolveAccount } from './config.js';
+import { resolveAccount, isConfigured } from './config.js';
 import {
   EXTERNAL_ID_TYPE,
   DEVICE_PARAMS,
@@ -668,13 +668,43 @@ export async function resolveCameras(candidate, config, report = newDiscoveryRep
  * Kept apart from the devices because nothing about it is published: it is what
  * lets the connection test and the integration status say WHY a camera is
  * missing, instead of a generic "no camera found". `apiOff` holds the Reolink
- * devices the network sweep found with HTTP and HTTPS off.
- * @returns {{ unreachable: string[], authRefused: string[], apiOff: string[] }} The empty report.
+ * devices the network sweep found with HTTP and HTTPS off, `passwordNeeded`
+ * the Reolink devices found while no username or password is filled in.
+ * @returns {{ unreachable: string[], authRefused: string[], apiOff: string[], passwordNeeded: string[] }} The empty report.
  * @example
  * const report = newDiscoveryReport();
  */
 export function newDiscoveryReport() {
-  return { unreachable: [], authRefused: [], apiOff: [] };
+  return { unreachable: [], authRefused: [], apiOff: [], passwordNeeded: [] };
+}
+
+/**
+ * Record the Reolink devices the sweep found with HTTP and HTTPS off.
+ *
+ * Such a camera cannot be used, but its owner can fix that: say where it is. A
+ * typed address that the sweep found so is reported the same way, more precise
+ * than "no answer"; one whose login said more (a refused password) keeps that.
+ * @param {string[]} apiOff - The addresses found with HTTP and HTTPS off.
+ * @param {Map<string, object>} candidates - The addresses logged into.
+ * @param {object} report - The discovery report.
+ * @returns {void}
+ * @example
+ * reportApiOff(['192.168.1.42'], candidates, report);
+ */
+function reportApiOff(apiOff, candidates, report) {
+  for (const ip of apiOff) {
+    const typed = candidates.has(ip);
+    if (typed && !report.unreachable.includes(ip)) {
+      continue;
+    }
+    if (!typed) {
+      logger.warn(
+        `${ip} is a Reolink device (it answers the Reolink app on port 9000), but its HTTP and HTTPS are off. Enable HTTP or HTTPS in the Reolink app (Settings → Network → Advanced → Server settings), RTSP for the live view and ONVIF for instant detections.`,
+      );
+    }
+    report.unreachable = report.unreachable.filter((other) => other !== ip);
+    report.apiOff.push(ip);
+  }
 }
 
 /**
@@ -723,6 +753,14 @@ export async function buildDiscoveredDevices(
       .forEach((ip) => candidates.set(ip, { ip, swept: true }));
     apiOff = swept.apiOff;
   }
+
+  // Without credentials nothing is logged into: what was found is only named,
+  // so that the user sees the search works and what is missing.
+  if (!isConfigured(config)) {
+    report.passwordNeeded.push(...candidates.keys());
+    reportApiOff(apiOff, candidates, report);
+    return [];
+  }
   // Added last so a manual entry overwrites the discovered one for that address:
   // it may carry a port the scan could not know about.
   config.camera_addresses.forEach((entry) => {
@@ -741,23 +779,7 @@ export async function buildDiscoveredDevices(
     [...candidates.values()].map((candidate) => resolveCameras(candidate, config, report)),
   );
 
-  // A Reolink with HTTP and HTTPS off cannot be used, but its owner can fix
-  // that: say where it is. A typed address that the sweep found so is reported
-  // the same way, more precise than "no answer"; one whose login said more (a
-  // refused password) keeps that.
-  for (const ip of apiOff) {
-    const typed = candidates.has(ip);
-    if (typed && !report.unreachable.includes(ip)) {
-      continue;
-    }
-    if (!typed) {
-      logger.warn(
-        `${ip} is a Reolink device (it answers the Reolink app on port 9000), but its HTTP and HTTPS are off. Enable HTTP or HTTPS in the Reolink app (Settings → Network → Advanced → Server settings), RTSP for the live view and ONVIF for instant detections.`,
-      );
-    }
-    report.unreachable = report.unreachable.filter((other) => other !== ip);
-    report.apiOff.push(ip);
-  }
+  reportApiOff(apiOff, candidates, report);
 
   const resolved = dedupePlatformIds(perAddress.flat().filter((camera) => camera !== null));
   return resolved.map((camera) => buildDevice(gladys, camera));

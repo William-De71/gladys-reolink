@@ -311,7 +311,12 @@ test('a Reolink swept with HTTP and HTTPS off is reported, never logged into', a
     sweep: async () => ({ api: [], apiOff: ['192.0.2.119'] }),
   });
   assert.deepEqual(devices, []);
-  assert.deepEqual(report, { unreachable: [], authRefused: [], apiOff: ['192.0.2.119'] });
+  assert.deepEqual(report, {
+    unreachable: [],
+    authRefused: [],
+    apiOff: ['192.0.2.119'],
+    passwordNeeded: [],
+  });
 });
 
 test('a typed address the sweep found with HTTP and HTTPS off is reported as such', async () => {
@@ -328,5 +333,27 @@ test('a typed address the sweep found with HTTP and HTTPS off is reported as suc
   await buildDiscoveredDevices(fakeGladys(), config, report, {
     sweep: async () => ({ api: [], apiOff: ['127.0.0.1'] }),
   });
-  assert.deepEqual(report, { unreachable: [], authRefused: [], apiOff: ['127.0.0.1'] });
+  assert.deepEqual(report, {
+    unreachable: [],
+    authRefused: [],
+    apiOff: ['127.0.0.1'],
+    passwordNeeded: [],
+  });
+});
+
+test('without a password, the Reolink devices found are named, never logged into', async () => {
+  resetDiscoveryCache();
+  const config = normalizeConfig({ network_sweep: true });
+  const report = newDiscoveryReport();
+  // 192.0.2.x is reserved for documentation: a login attempt would reach no device.
+  const devices = await buildDiscoveredDevices(fakeGladys(), config, report, {
+    sweep: async () => ({ api: ['192.0.2.42'], apiOff: ['192.0.2.43'] }),
+  });
+  assert.deepEqual(devices, []);
+  assert.deepEqual(report, {
+    unreachable: [],
+    authRefused: [],
+    apiOff: ['192.0.2.43'],
+    passwordNeeded: ['192.0.2.42'],
+  });
 });

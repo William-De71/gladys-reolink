@@ -7,6 +7,8 @@ import {
   testFailed,
   apiUnreachable,
   apiOff,
+  authRefused,
+  passwordNeeded,
   joinMessages,
   presetList,
   refreshResult,
@@ -76,5 +78,15 @@ test('joined messages keep each language apart', () => {
       joined[language],
       `${apiUnreachable(['10.0.0.2'])[language]} ${apiOff(['10.0.0.3'])[language]}`,
     );
+  }
+});
+
+test('the password messages name the cameras concerned', () => {
+  // Cameras with different passwords: the message must say which one to fix.
+  for (const message of [authRefused(['192.168.1.42']), passwordNeeded(['192.168.1.42'])]) {
+    assert.deepEqual(Object.keys(message), LANGUAGES);
+    for (const language of LANGUAGES) {
+      assert.match(message[language], /192\.168\.1\.42/);
+    }
   }
 });
