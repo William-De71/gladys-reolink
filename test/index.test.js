@@ -143,6 +143,24 @@ test('refreshing the images reports in green when every camera was captured', as
   assert.equal(ack.data.message.fr, '1 image(s) rafraîchie(s).');
 });
 
+test('a scene takes a fresh image of the camera it names', async () => {
+  const before = gladys.fake.cameraImages.length;
+  const ack = await gladys.fake.sceneAction('take_fresh_image', { camera: device.external_id });
+  assert.equal(ack.success, true, ack.error);
+  assert.deepEqual(
+    gladys.fake.cameraImages.slice(before).map((entry) => entry.device_external_id),
+    [device.external_id],
+  );
+});
+
+test('a scene naming a camera no longer in Gladys fails, with nothing captured', async () => {
+  const before = gladys.fake.cameraImages.length;
+  const ack = await gladys.fake.sceneAction('take_fresh_image', { camera: 'reolink:gone' });
+  assert.equal(ack.success, false);
+  assert.match(String(ack.error?.message ?? ack.error), /no longer in Gladys/);
+  assert.equal(gladys.fake.cameraImages.length, before);
+});
+
 test('a camera whose presets cannot be read turns the preset list red', async () => {
   const send = api.send;
   api.send = async () => {

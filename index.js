@@ -816,6 +816,32 @@ gladys.onAction('refresh_images', async () => {
   return message;
 });
 
+// --- Scene action: take a fresh image of one camera --------------------------
+// For "someone rang -> fresh image -> send it": the core's "Send a camera
+// image" action sends the last image published, so this one has to publish a
+// new image before resolving. A scene asked for it, so the per-device interval
+// does not apply and a sleeping battery camera is woken up, as with the
+// "Refresh the images" button; the battery floor still does
+// (`captureDeviceImage` enforces it). A failure is thrown: the scene logs it
+// and goes on with its next action.
+gladys.onSceneAction('take_fresh_image', async (fields) => {
+  const devices = await gladys.getDevices();
+  const device = devices.find((entry) => entry.external_id === fields.camera);
+  if (!device) {
+    throw new Error(`The camera "${fields.camera}" is no longer in Gladys`);
+  }
+  if (!(device.features || []).some((feature) => feature.category === 'camera')) {
+    throw new Error(`"${device.name}" has no camera image`);
+  }
+  try {
+    const image = await captureDeviceImage(device);
+    await gladys.publishCameraImage(device.external_id, image);
+  } catch (e) {
+    logger.warn(`Taking a fresh image of "${device.name}" for a scene failed: ${e.message}`);
+    throw new Error(`Taking a fresh image of "${device.name}" failed: ${e.message}`, { cause: e });
+  }
+});
+
 // --- A camera was just added by the user -------------------------------------
 // Gladys drops the states of a feature that does not exist yet, so everything
 // read before this moment (battery level, spotlight, detections, image) never

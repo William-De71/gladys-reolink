@@ -91,6 +91,10 @@ The person, vehicle and animal detections appear as motion sensors named "Person
 
 The doorbell button appears as a **Doorbell** feature: the dashboard shows "Ringing" during a ring, then the time of the last one, and the scene editor offers **"If the doorbell rings"**.
 
+### A fresh image in a scene
+
+The scene editor offers **"Reolink: take a fresh image"**: it captures a new image of the camera you pick, right away. Put it just before **"Send a camera image"**, for instance "when the doorbell rings, take a fresh image of the doorbell and send it to me": without it, the image sent is the last one taken, which can be several minutes old. A battery camera is woken up for it, unless its battery is below the level where no image is captured (see Battery protection).
+
 ### Motorized cameras (PTZ)
 
 - **Move** shows arrows on the dashboard. Each press moves the camera by one small step, which stops by itself — a scene sending a movement never leaves the camera turning. A camera with a zoom lens only gets the zoom buttons.

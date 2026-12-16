@@ -91,6 +91,10 @@ Las detecciones de persona, vehículo y animal aparecen como detectores de movim
 
 El botón del timbre aparece como una función **Timbre**: el panel muestra «Sonando» durante una llamada y después la hora de la última, y el editor de escenas ofrece **«Si suena el timbre»**.
 
+### Una imagen nueva en una escena
+
+El editor de escenas ofrece **«Reolink: tomar una imagen nueva»**: toma en el acto una nueva imagen de la cámara elegida. Colóquela justo antes de **«Enviar una imagen de cámara»**, por ejemplo «cuando llamen al timbre, tomar una imagen nueva del timbre y enviármela»: sin ella, la imagen enviada es la última tomada, que puede tener varios minutos. Una cámara con batería se despierta para ello, salvo si su batería está por debajo del nivel en el que no se toma ninguna imagen (véase Protección de la batería).
+
 ### Cámaras motorizadas (PTZ)
 
 - **Mover** muestra flechas en el panel. Cada pulsación mueve la cámara un pequeño paso, que se detiene solo — una escena que envía un movimiento nunca deja la cámara girando. Una cámara que solo tiene zoom recibe únicamente los botones de zoom.

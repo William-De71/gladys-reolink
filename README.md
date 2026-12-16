@@ -159,17 +159,21 @@ labels. It ships `ffmpeg`, used only to shrink an oversized snapshot.
 
 ## Scenes
 
-The integration declares no scene trigger or action of its own: everything a camera reports is a **device
-feature**, which the scene editor of Gladys already offers.
+Everything a camera reports is a **device feature**, which the scene editor of Gladys already offers; the
+integration adds one scene action of its own.
 
 - **Triggers**: "If the doorbell rings" on a doorbell; a motion sensor named "Person", "Vehicle" or "Animal" goes to
   1 ("when a person is detected at the gate"); the battery falls below a level; a battery camera starts or stops
   charging.
 - **Actions**: turn the spotlight, the siren or the infrared LEDs on or off; move a motorized camera to a saved
   position (Preset) or by one step (Move); send the image of the camera in a message.
+- **Integration action** `take_fresh_image` ("Reolink: take a fresh image"): captures a new image of one camera
+  right away, for the core's "Send a camera image" that follows (otherwise the last image taken is sent). It goes
+  through the battery protection like the "Refresh the images" button: a sleeping battery camera is woken up,
+  except below `battery_stop_all`. A failure fails that action only; the scene goes on.
 
-Example: **If** "Gate - Person" is detected **then** turn on "Gate - Spotlight", send the image of "Gate" to the
-family, and after 3 minutes turn the spotlight off.
+Example: **If** "Gate - Person" is detected **then** turn on "Gate - Spotlight", take a fresh image of "Gate", send
+it to the family, and after 3 minutes turn the spotlight off.
 
 A detection is a 1 → 0 pulse: the sensor goes back to 0 when the camera reports the end of the event (or after a
 safety delay), so the same scene fires again on the next detection.
