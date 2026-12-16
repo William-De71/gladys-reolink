@@ -95,6 +95,20 @@ The doorbell button appears as a **Doorbell** feature: the dashboard shows "Ring
 
 The scene editor offers **"Reolink: take a fresh image"**: it captures a new image of the camera you pick, right away. Put it just before **"Send a camera image"**, for instance "when the doorbell rings, take a fresh image of the doorbell and send it to me": without it, the image sent is the last one taken, which can be several minutes old. A battery camera is woken up for it, unless its battery is below the level where no image is captured (see Battery protection).
 
+### Scene triggers
+
+The scene editor offers three Reolink triggers. Their **Cameras** field left empty applies to every camera: one scene is enough instead of one per camera.
+
+| Trigger                         | When                                                                                                       | Variables                                                        |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| **Reolink: detection**          | A camera detects motion, a person, a vehicle or an animal (**Detection** field, empty = all)               | Camera name, detection (`motion`, `person`, `vehicle`, `animal`) |
+| **Reolink: camera offline**     | A camera stopped answering for at least a minute: power cut, Wi-Fi, empty battery, out of range of its hub | Camera name                                                      |
+| **Reolink: camera back online** | A camera reported offline answers again                                                                    | Camera name                                                      |
+
+When **Reolink: detection** fires, the camera image is already the one of the detection: "Send a camera image" can follow directly, for example "when a person is detected by any camera, send me its image". One exception: a battery camera below the level where no image is captured keeps its previous image. A person walking by often triggers motion too: with the **Detection** field empty, the scene then runs twice; pick the types you want to avoid it. Pressing the button of a doorbell is not part of it (use "If the doorbell rings"); its motion and person detections are.
+
+A camera asleep behind a Home Hub is not offline: its hub says it is there, without waking it up. A camera that was already not answering when the integration started fires nothing, so that it is not reported again at every restart or update.
+
 ### Motorized cameras (PTZ)
 
 - **Move** shows arrows on the dashboard. Each press moves the camera by one small step, which stops by itself — a scene sending a movement never leaves the camera turning. A camera with a zoom lens only gets the zoom buttons.

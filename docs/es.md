@@ -95,6 +95,20 @@ El botón del timbre aparece como una función **Timbre**: el panel muestra «So
 
 El editor de escenas ofrece **«Reolink: tomar una imagen nueva»**: toma en el acto una nueva imagen de la cámara elegida. Colóquela justo antes de **«Enviar una imagen de cámara»**, por ejemplo «cuando llamen al timbre, tomar una imagen nueva del timbre y enviármela»: sin ella, la imagen enviada es la última tomada, que puede tener varios minutos. Una cámara con batería se despierta para ello, salvo si su batería está por debajo del nivel en el que no se toma ninguna imagen (véase Protección de la batería).
 
+### Disparadores de escena
+
+El editor de escenas ofrece tres disparadores Reolink. Su campo **Cámaras** vacío vale para todas las cámaras: basta una sola escena en lugar de una por cámara.
+
+| Disparador                             | Cuándo                                                                                                               | Variables                                                                |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| **Reolink: detección**                 | Una cámara detecta un movimiento, una persona, un vehículo o un animal (campo **Detección**, vacío = todas)          | Nombre de la cámara, detección (`motion`, `person`, `vehicle`, `animal`) |
+| **Reolink: cámara sin conexión**       | Una cámara no responde desde hace al menos un minuto: corte de luz, wifi, batería vacía, fuera del alcance de su hub | Nombre de la cámara                                                      |
+| **Reolink: cámara de nuevo conectada** | Una cámara señalada sin conexión vuelve a responder                                                                  | Nombre de la cámara                                                      |
+
+Cuando se dispara **Reolink: detección**, la imagen de la cámara ya es la de la detección: «Enviar una imagen de cámara» puede seguir directamente, por ejemplo «cuando cualquier cámara detecte a una persona, enviarme su imagen». Única excepción: una cámara con batería por debajo del nivel en el que no se toma ninguna imagen conserva su imagen anterior. Una persona que pasa suele disparar también un movimiento: con el campo **Detección** vacío, la escena se ejecuta dos veces; elija los tipos deseados para evitarlo. Pulsar el botón de un timbre no forma parte (use «Si suena el timbre»); sus detecciones de movimiento y de persona, sí.
+
+Una cámara dormida detrás de un Home Hub no está sin conexión: su hub indica que está ahí, sin despertarla. Una cámara que ya no respondía al iniciarse la integración no dispara nada, para no señalarla de nuevo en cada reinicio o actualización.
+
 ### Cámaras motorizadas (PTZ)
 
 - **Mover** muestra flechas en el panel. Cada pulsación mueve la cámara un pequeño paso, que se detiene solo — una escena que envía un movimiento nunca deja la cámara girando. Una cámara que solo tiene zoom recibe únicamente los botones de zoom.

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { DETECTION_SCENE_TYPES } from '../src/reolink/events.js';
 
 const manifest = JSON.parse(
   readFileSync(new URL('../gladys-assistant-integration.json', import.meta.url)),
@@ -251,4 +252,25 @@ test('catalog keywords, worldwide (Gladys 5.3.0)', () => {
   assert.ok(!normalized.includes(manifest.name.toLowerCase()));
   // Reolink cameras are sold worldwide and talk on the LAN only.
   assert.equal(manifest.countries, undefined);
+});
+
+test('every scene trigger the manifest declares is fired by the code', async () => {
+  // A trigger the code never fires is a scene card that never starts a scene.
+  const source = ['../index.js', '../src/reolink/events.js']
+    .map((path) => readFileSync(new URL(path, import.meta.url), 'utf-8'))
+    .join('\n');
+  for (const trigger of manifest.scene_triggers ?? []) {
+    assert.match(
+      source,
+      new RegExp(`'${trigger.key}'`),
+      `the trigger "${trigger.key}" is never fired`,
+    );
+  }
+});
+
+test('the "detection" trigger offers exactly the types the code fires', () => {
+  // A misspelt option would be a filter that never matches: a silent scene.
+  const trigger = manifest.scene_triggers.find((entry) => entry.key === 'detection');
+  const offered = trigger.fields.find((field) => field.key === 'type').options;
+  assert.deepEqual(offered.map((option) => option.value).sort(), [...DETECTION_SCENE_TYPES].sort());
 });

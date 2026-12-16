@@ -164,8 +164,8 @@ lourd.
 
 ## Scènes
 
-L'intégration ne déclare ni déclencheur ni action de scène propres : tout ce que signale une caméra est une
-**fonctionnalité d'appareil**, que l'éditeur de scènes de Gladys propose déjà.
+Tout ce que signale une caméra est une **fonctionnalité d'appareil**, que l'éditeur de scènes de Gladys propose déjà ;
+l'intégration ajoute trois déclencheurs et une action de scène propres.
 
 - **Déclencheurs** : « Si la sonnette sonne » sur une sonnette ; un détecteur de mouvement nommé « Person »,
   « Vehicle » ou « Animal » passe à 1 (« quand une personne est détectée au portail ») ; la batterie descend sous un
@@ -173,6 +173,22 @@ L'intégration ne déclare ni déclencheur ni action de scène propres : tout ce
 - **Actions** : allumer ou éteindre le projecteur, la sirène ou les LED infrarouges ; envoyer une caméra motorisée
   sur une position enregistrée (Preset) ou la déplacer d'un pas (Move) ; envoyer l'image de la caméra dans un
   message.
+- **Déclencheurs de l'intégration**, pour toutes les caméras ou celles choisies :
+  - `detection` (« Reolink : détection ») : mouvement, personne, véhicule ou animal (filtre `type`, vide = tous),
+    lancé après la publication de l'image de la détection, pour que « Envoyer une image de caméra » puisse suivre
+    directement ;
+  - `camera_offline` (« Reolink : caméra hors ligne ») : après 3 vérifications ratées de suite et au moins une
+    minute sans réponse. Derrière un Home Hub, `GetChannelstatus` distingue une caméra endormie (présente) d'une
+    caméra disparue (hors ligne) sans la réveiller. Une caméra jamais vue depuis le démarrage ne déclenche rien ;
+  - `camera_online` (« Reolink : caméra de nouveau en ligne ») : seulement après un `camera_offline`.
+
+  Variables : `camera_name`, et `type` (`motion`, `person`, `vehicle`, `animal`) pour `detection`.
+
+- **Action de l'intégration** `take_fresh_image` (« Reolink : prendre une image fraîche ») : prend tout de suite une
+  nouvelle image d'une caméra, pour le « Envoyer une image de caméra » du core qui suit (sinon la dernière image prise
+  est envoyée). Elle passe par la protection de la batterie comme le bouton « Rafraîchir les images » : une caméra
+  sur batterie endormie est réveillée, sauf sous `battery_stop_all`. Un échec ne fait échouer que cette action ; la
+  scène continue.
 
 Exemple : **Si** « Portail - Person » est détecté **alors** allumer « Portail - Spotlight », envoyer l'image de
 « Portail » à la famille, et éteindre le projecteur au bout de 3 minutes.
