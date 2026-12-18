@@ -163,8 +163,8 @@ Dateisystem, OCI-Labels. Es enthält `ffmpeg`, das nur ein zu großes Schnappsch
 
 ## Szenen
 
-Die Integration deklariert keine eigenen Szenen-Auslöser oder -Aktionen: Alles, was eine Kamera meldet, ist eine
-**Gerätefunktion**, die der Szenen-Editor von Gladys bereits anbietet.
+Alles, was eine Kamera meldet, ist eine **Gerätefunktion**, die der Szenen-Editor von Gladys bereits anbietet; die
+Integration fügt drei eigene Szenen-Auslöser und eine eigene Szenen-Aktion hinzu.
 
 - **Auslöser**: „Wenn die Türklingel klingelt“ bei einer Türklingel; ein Bewegungsmelder namens „Person“, „Vehicle“
   oder „Animal“ geht auf 1 („wenn am Tor eine Person erkannt wird“); der Akku fällt unter einen Wert; eine
@@ -172,6 +172,22 @@ Die Integration deklariert keine eigenen Szenen-Auslöser oder -Aktionen: Alles,
 - **Aktionen**: Scheinwerfer, Sirene oder Infrarot-LEDs ein- oder ausschalten; eine motorisierte Kamera auf eine
   gespeicherte Position fahren (Preset) oder um einen Schritt bewegen (Move); das Bild der Kamera in einer Nachricht
   senden.
+- **Auslöser der Integration**, für alle Kameras oder die gewählten:
+  - `detection` („Reolink: Erkennung“): Bewegung, Person, Fahrzeug oder Tier (Filter `type`, leer = alle),
+    ausgelöst nach der Veröffentlichung des Bilds der Erkennung. „Kameraaufnahme senden“ sendet die in dieser Aktion
+    gewählte Kamera: Wählen Sie im Auslöser und in der Aktion dieselbe Kamera; mit mehreren Kameras im Auslöser
+    setzen Sie die Variable `camera_name` in den Nachrichtentext;
+  - `camera_offline` („Reolink: Kamera offline“): nach 3 fehlgeschlagenen Prüfungen in Folge und mindestens einer
+    Minute ohne Antwort (länger bei einer Kamera mit aktivem ONVIF-Stream, bemerkt, sobald der Stream fehlschlägt). Hinter einem Home Hub unterscheidet `GetChannelstatus` eine schlafende Kamera (vorhanden)
+    von einer verschwundenen (offline), ohne sie zu wecken. Eine seit dem Start nie gesehene Kamera löst nichts aus;
+  - `camera_online` („Reolink: Kamera wieder online“): nur nach einem `camera_offline`.
+
+  Variablen: `camera_name` und, für `detection`, `type` (`motion`, `person`, `vehicle`, `animal`).
+
+- **Aktion der Integration** `take_fresh_image` („Reolink: ein neues Bild aufnehmen“): nimmt sofort ein neues Bild
+  einer Kamera auf, für das folgende „Kameraaufnahme senden“ des Cores (sonst wird das zuletzt aufgenommene Bild
+  gesendet). Sie läuft wie die Schaltfläche „Bilder aktualisieren“ über den Akkuschutz: Eine schlafende Akkukamera
+  wird geweckt, außer unter `battery_stop_all`. Ein Fehler lässt nur diese Aktion scheitern; die Szene läuft weiter.
 
 Beispiel: **Wenn** „Tor - Person“ erkannt wird, **dann** „Tor - Spotlight“ einschalten, das Bild von „Tor“ an die
 Familie senden und den Scheinwerfer nach 3 Minuten ausschalten.

@@ -160,13 +160,26 @@ labels. It ships `ffmpeg`, used only to shrink an oversized snapshot.
 ## Scenes
 
 Everything a camera reports is a **device feature**, which the scene editor of Gladys already offers; the
-integration adds one scene action of its own.
+integration adds three scene triggers and one scene action of its own.
 
 - **Triggers**: "If the doorbell rings" on a doorbell; a motion sensor named "Person", "Vehicle" or "Animal" goes to
   1 ("when a person is detected at the gate"); the battery falls below a level; a battery camera starts or stops
   charging.
 - **Actions**: turn the spotlight, the siren or the infrared LEDs on or off; move a motorized camera to a saved
   position (Preset) or by one step (Move); send the image of the camera in a message.
+- **Integration triggers**, for any camera or the ones picked:
+  - `detection` ("Reolink: detection"): motion, person, vehicle or animal (`type` filter, empty = all), fired after
+    the image of the detection is published. "Send a camera image" sends the camera picked in that action, so pick
+    the same camera in the trigger and in the action; with several cameras in the trigger, put the `camera_name`
+    variable in the message text;
+  - `camera_offline` ("Reolink: camera offline"): after 3 failed checks in a row and at least a minute without an
+    answer (longer for a camera on a live ONVIF stream, seen once the stream fails). Behind a Home Hub,
+    `GetChannelstatus` tells a sleeping camera (present) from a gone one (offline) without waking it. A camera never
+    seen since the start fires nothing;
+  - `camera_online` ("Reolink: camera back online"): only after a `camera_offline`.
+
+  Variables: `camera_name`, and `type` (`motion`, `person`, `vehicle`, `animal`) for `detection`.
+
 - **Integration action** `take_fresh_image` ("Reolink: take a fresh image"): captures a new image of one camera
   right away, for the core's "Send a camera image" that follows (otherwise the last image taken is sent). It goes
   through the battery protection like the "Refresh the images" button: a sleeping battery camera is woken up,
