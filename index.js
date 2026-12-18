@@ -322,9 +322,6 @@ function stopImageRefresh() {
   }
 }
 
-// --- Event watching: motion, AI detections, doorbell, battery ----------------
-// A detection also pushes a fresh image, so the dashboard widget shows what
-// triggered it without waiting for the user to open it.
 // --- Scene triggers: a camera stops answering, or comes back -----------------
 // The watcher notices it, `Reachability` decides when it is a real outage.
 const reachability = new Reachability({
@@ -343,6 +340,9 @@ const reachability = new Reachability({
   },
 });
 
+// --- Event watching: motion, AI detections, doorbell, battery ----------------
+// A detection also pushes a fresh image, so the dashboard widget shows what
+// triggered it without waiting for the user to open it.
 const watcher = new EventWatcher({
   gladys,
   batteryGuard,

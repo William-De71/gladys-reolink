@@ -174,9 +174,11 @@ Integration fügt drei eigene Szenen-Auslöser und eine eigene Szenen-Aktion hin
   senden.
 - **Auslöser der Integration**, für alle Kameras oder die gewählten:
   - `detection` („Reolink: Erkennung“): Bewegung, Person, Fahrzeug oder Tier (Filter `type`, leer = alle),
-    ausgelöst nach der Veröffentlichung des Bilds der Erkennung, sodass „Kameraaufnahme senden“ direkt folgen kann;
+    ausgelöst nach der Veröffentlichung des Bilds der Erkennung. „Kameraaufnahme senden“ sendet die in dieser Aktion
+    gewählte Kamera: Wählen Sie im Auslöser und in der Aktion dieselbe Kamera; mit mehreren Kameras im Auslöser
+    setzen Sie die Variable `camera_name` in den Nachrichtentext;
   - `camera_offline` („Reolink: Kamera offline“): nach 3 fehlgeschlagenen Prüfungen in Folge und mindestens einer
-    Minute ohne Antwort. Hinter einem Home Hub unterscheidet `GetChannelstatus` eine schlafende Kamera (vorhanden)
+    Minute ohne Antwort (länger bei einer Kamera mit aktivem ONVIF-Stream, bemerkt, sobald der Stream fehlschlägt). Hinter einem Home Hub unterscheidet `GetChannelstatus` eine schlafende Kamera (vorhanden)
     von einer verschwundenen (offline), ohne sie zu wecken. Eine seit dem Start nie gesehene Kamera löst nichts aus;
   - `camera_online` („Reolink: Kamera wieder online“): nur nach einem `camera_offline`.
 

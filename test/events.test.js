@@ -7,6 +7,7 @@ import {
   parseVisitorState,
 } from '../src/reolink/events.js';
 import { BatteryGuard } from '../src/reolink/batteryGuard.js';
+import { Reachability } from '../src/reolink/reachability.js';
 import { ReolinkAuthError } from '../src/reolink/api.js';
 import { fakeGladys, fakeDevice, fakeApi, fakeSessions } from './helpers/fakeGladys.js';
 
@@ -564,6 +565,8 @@ function fakeReachability() {
     async failed(device) {
       this.calls.push(['failed', device.name]);
     },
+    keepOnly() {},
+    forget() {},
   };
 }
 
@@ -728,4 +731,56 @@ test('a refused password is not an offline camera', async () => {
 
   await watcher.checkDevice(device);
   assert.deepEqual(reachability.calls, [['seen', 'Garden']]);
+});
+
+test('behind a silent hub, a camera counts one failure per round, not two', async () => {
+  const gate = fakeDevice({ platformId: 'UID2', name: 'Gate', ip: '192.168.1.50', channel: 1 });
+  const gladys = fakeGladys({ devices: [gate] });
+  const reachability = fakeReachability();
+  const silent = {
+    async send() {
+      throw new Error('REOLINK_TIMEOUT');
+    },
+    async sendBatch() {
+      throw new Error('REOLINK_TIMEOUT');
+    },
+  };
+  const sessions = fakeSessions({ api: silent, camera: { name: 'Hub', channel: 1 } });
+  const watcher = new EventWatcher({
+    gladys,
+    batteryGuard: new BatteryGuard(),
+    sessions,
+    reachability,
+  });
+  watcher.config = { capture_timeout: 10 };
+
+  // The hub's failure, then the camera's own read to the same address.
+  await watcher.refreshSleepStates([gate]);
+  sessions.swap({ api: silent, camera: { name: 'Hub', channel: 1 } });
+  await watcher.checkDevice(gate);
+  assert.deepEqual(reachability.calls, [['failed', 'Gate']]);
+});
+
+test('a deleted camera is forgotten: created again, it starts afresh', () => {
+  const garden = fakeDevice({ platformId: 'UID1', name: 'Garden' });
+  const gate = fakeDevice({ platformId: 'UID2', name: 'Gate', ip: '192.168.1.50', channel: 1 });
+  const reachability = new Reachability({ onChange: () => {} });
+  const watcher = new EventWatcher({
+    gladys: fakeGladys(),
+    sessions: fakeSessions(null),
+    reachability,
+  });
+  watcher.config = { onvif_events: false };
+  reachability.seen(garden);
+  reachability.seen(gate);
+  watcher.goneBehindHub.add(gate.external_id);
+
+  // Gate deleted: the next round forgets it.
+  watcher.syncOnvif([garden]);
+  assert.deepEqual([...reachability.cameras.keys()], [garden.external_id]);
+  assert.equal(watcher.goneBehindHub.size, 0);
+
+  // Garden created again: forgotten as well.
+  watcher.forgetDevice(garden.external_id);
+  assert.equal(reachability.cameras.size, 0);
 });

@@ -169,6 +169,12 @@ export class EventWatcher {
      * @type {Set<string>}
      */
     this.goneBehindHub = new Set();
+    /**
+     * The cameras whose hub did not answer this round, by device external id:
+     * the failure is already counted, their own read is not counted again.
+     * @type {Set<string>}
+     */
+    this.hubSilent = new Set();
     this.gladys = gladys;
     this.batteryGuard = batteryGuard;
     this.onDetection = onDetection;
@@ -239,6 +245,8 @@ export class EventWatcher {
    * watcher.forgetDevice(device.external_id);
    */
   forgetDevice(deviceExternalId) {
+    this.reachability?.forget(deviceExternalId);
+    this.goneBehindHub.delete(deviceExternalId);
     const prefix = `${deviceExternalId}:`;
     [...this.published.keys()]
       .filter((featureId) => featureId.startsWith(prefix))
@@ -340,6 +348,13 @@ export class EventWatcher {
         client.stop();
         this.onvif.delete(externalId);
       });
+
+    // A deleted camera is forgotten too: created again, it starts afresh.
+    const present = new Set(devices.map((device) => device.external_id));
+    this.reachability?.keepOnly(present);
+    [...this.goneBehindHub]
+      .filter((externalId) => !present.has(externalId))
+      .forEach((externalId) => this.goneBehindHub.delete(externalId));
   }
 
   /**
@@ -401,6 +416,7 @@ export class EventWatcher {
     if (!this.batteryGuard) {
       return;
     }
+    this.hubSilent.clear();
 
     /** @type {Map<string, object[]>} Devices sharing one address. */
     const hosts = new Map();
@@ -437,6 +453,7 @@ export class EventWatcher {
             // The hub itself did not answer: none of its cameras can be reached,
             // asleep ones included.
             if (!states) {
+              this.hubSilent.add(device.external_id);
               await this.reachability?.failed(device);
               continue;
             }
@@ -567,7 +584,9 @@ export class EventWatcher {
       // the configuration, and "offline" would send the user to the network.
       if (e instanceof ReolinkAuthError) {
         await this.reachability?.seen(device);
-      } else {
+      } else if (!this.hubSilent.has(device.external_id)) {
+        // Behind a hub that did not answer this round, the failure is counted
+        // already: two per round would reach the count in half the rounds.
         await this.reachability?.failed(device);
       }
       return null;

@@ -173,10 +173,11 @@ integración añade tres disparadores y una acción de escena propios.
   posición guardada (Preset) o moverla un paso (Move); enviar la imagen de la cámara en un mensaje.
 - **Disparadores de la integración**, para todas las cámaras o las elegidas:
   - `detection` («Reolink: detección»): movimiento, persona, vehículo o animal (filtro `type`, vacío = todos),
-    lanzado tras publicar la imagen de la detección, para que «Enviar una imagen de cámara» pueda seguir
-    directamente;
+    lanzado tras publicar la imagen de la detección. «Enviar una imagen de cámara» envía la cámara elegida en esa
+    acción: elija la misma cámara en el disparador y en la acción; con varias cámaras en el disparador, ponga la
+    variable `camera_name` en el texto del mensaje;
   - `camera_offline` («Reolink: cámara sin conexión»): tras 3 comprobaciones fallidas seguidas y al menos un minuto
-    sin respuesta. Detrás de un Home Hub, `GetChannelstatus` distingue una cámara dormida (presente) de una
+    sin respuesta (más tiempo para una cámara con flujo ONVIF activo, vista cuando el flujo falla). Detrás de un Home Hub, `GetChannelstatus` distingue una cámara dormida (presente) de una
     desaparecida (sin conexión) sin despertarla. Una cámara nunca vista desde el inicio no dispara nada;
   - `camera_online` («Reolink: cámara de nuevo conectada»): solo después de un `camera_offline`.
 

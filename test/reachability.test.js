@@ -80,3 +80,21 @@ test('a camera never seen since the start fires nothing', async () => {
   await context.reachability.seen(context.device);
   assert.deepEqual(context.changes, []);
 });
+
+test('a camera forgotten while offline fires no "back online" when it answers', async () => {
+  const context = setup();
+  await context.reachability.seen(context.device);
+  await failChecks(context, OFFLINE_AFTER_FAILURES + 2, OFFLINE_AFTER_MS);
+  assert.deepEqual(context.changes, ['offline']);
+
+  // Deleted from Gladys, then created again.
+  context.reachability.keepOnly(new Set());
+  await context.reachability.seen(context.device);
+  assert.deepEqual(context.changes, ['offline']);
+
+  // Same with `forget`, used when the user creates the camera again.
+  await failChecks(context, OFFLINE_AFTER_FAILURES + 2, OFFLINE_AFTER_MS);
+  context.reachability.forget(context.device.external_id);
+  await context.reachability.seen(context.device);
+  assert.deepEqual(context.changes, ['offline', 'offline']);
+});

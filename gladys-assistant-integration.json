@@ -452,10 +452,10 @@
         "es": "Reolink: detección"
       },
       "description": {
-        "en": "A camera detects motion, a person, a vehicle or an animal. The camera image is already the one of the detection, so \"Send a camera image\" can follow directly.",
-        "fr": "Une caméra détecte un mouvement, une personne, un véhicule ou un animal. L'image de la caméra est déjà celle de la détection : « Envoyer une image de caméra » peut suivre directement.",
-        "de": "Eine Kamera erkennt eine Bewegung, eine Person, ein Fahrzeug oder ein Tier. Das Kamerabild ist bereits das der Erkennung, „Kameraaufnahme senden“ kann also direkt folgen.",
-        "es": "Una cámara detecta un movimiento, una persona, un vehículo o un animal. La imagen de la cámara ya es la de la detección: «Enviar una imagen de cámara» puede seguir directamente."
+        "en": "A camera detects motion, a person, a vehicle or an animal. Fired once the image of the detection is published: to receive it, pick the same camera here and in \"Send a camera image\".",
+        "fr": "Une caméra détecte un mouvement, une personne, un véhicule ou un animal. Lancé une fois l'image de la détection publiée : pour la recevoir, choisissez la même caméra ici et dans « Envoyer une image de caméra ».",
+        "de": "Eine Kamera erkennt eine Bewegung, eine Person, ein Fahrzeug oder ein Tier. Ausgelöst, sobald das Bild der Erkennung veröffentlicht ist: Um es zu erhalten, wählen Sie hier und in „Kameraaufnahme senden“ dieselbe Kamera.",
+        "es": "Una cámara detecta un movimiento, una persona, un vehículo o un animal. Se lanza una vez publicada la imagen de la detección: para recibirla, elija la misma cámara aquí y en «Enviar una imagen de cámara»."
       },
       "fields": [
         {
@@ -562,10 +562,10 @@
         "es": "Reolink: cámara sin conexión"
       },
       "description": {
-        "en": "A camera stopped answering for at least a minute (power cut, Wi-Fi, empty battery, out of range of its hub).",
-        "fr": "Une caméra ne répond plus depuis au moins une minute (coupure de courant, Wi-Fi, batterie vide, hors de portée de son hub).",
-        "de": "Eine Kamera antwortet seit mindestens einer Minute nicht mehr (Stromausfall, WLAN, leerer Akku, außer Reichweite ihres Hubs).",
-        "es": "Una cámara no responde desde hace al menos un minuto (corte de luz, wifi, batería vacía, fuera del alcance de su hub)."
+        "en": "A camera stopped answering for at least a minute (power cut, Wi-Fi, empty battery, out of range of its hub). Longer for a camera sending its detections over ONVIF.",
+        "fr": "Une caméra ne répond plus depuis au moins une minute (coupure de courant, Wi-Fi, batterie vide, hors de portée de son hub). Plus longtemps pour une caméra qui envoie ses détections en ONVIF.",
+        "de": "Eine Kamera antwortet seit mindestens einer Minute nicht mehr (Stromausfall, WLAN, leerer Akku, außer Reichweite ihres Hubs). Länger bei einer Kamera, die ihre Erkennungen über ONVIF sendet.",
+        "es": "Una cámara no responde desde hace al menos un minuto (corte de luz, wifi, batería vacía, fuera del alcance de su hub). Más tiempo para una cámara que envía sus detecciones por ONVIF."
       },
       "fields": [
         {

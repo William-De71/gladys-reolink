@@ -443,7 +443,8 @@ export const DETECTION_RESET_MS = 30 * 1000;
  * the checks run at the event interval (15 s by default, less if the user
  * lowered it): a count alone would call a Wi-Fi blip an outage on a fast
  * interval, a duration alone would fire on a single failed check after a
- * quiet spell.
+ * quiet spell. A camera behind a silent hub counts one failure per round, the
+ * hub's: its own read, to the same address, is not counted again.
  */
 export const OFFLINE_AFTER_FAILURES = 3;
 export const OFFLINE_AFTER_MS = 60 * 1000;

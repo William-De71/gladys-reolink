@@ -175,10 +175,11 @@ l'intégration ajoute trois déclencheurs et une action de scène propres.
   message.
 - **Déclencheurs de l'intégration**, pour toutes les caméras ou celles choisies :
   - `detection` (« Reolink : détection ») : mouvement, personne, véhicule ou animal (filtre `type`, vide = tous),
-    lancé après la publication de l'image de la détection, pour que « Envoyer une image de caméra » puisse suivre
-    directement ;
+    lancé après la publication de l'image de la détection. « Envoyer une image de caméra » envoie la caméra choisie
+    dans cette action : choisissez la même caméra dans le déclencheur et dans l'action ; avec plusieurs caméras dans
+    le déclencheur, mettez la variable `camera_name` dans le texte du message ;
   - `camera_offline` (« Reolink : caméra hors ligne ») : après 3 vérifications ratées de suite et au moins une
-    minute sans réponse. Derrière un Home Hub, `GetChannelstatus` distingue une caméra endormie (présente) d'une
+    minute sans réponse (plus longtemps pour une caméra au flux ONVIF actif, vue une fois le flux en échec). Derrière un Home Hub, `GetChannelstatus` distingue une caméra endormie (présente) d'une
     caméra disparue (hors ligne) sans la réveiller. Une caméra jamais vue depuis le démarrage ne déclenche rien ;
   - `camera_online` (« Reolink : caméra de nouveau en ligne ») : seulement après un `camera_offline`.
 

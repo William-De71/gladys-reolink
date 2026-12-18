@@ -102,6 +102,32 @@ export class Reachability {
   }
 
   /**
+   * Forget the cameras no longer in Gladys.
+   *
+   * A camera deleted while offline and created again starts afresh: without
+   * this, its first answer would fire a "back online" for a camera the user
+   * just added.
+   * @param {Set<string>} externalIds - The device external ids still there.
+   * @example
+   * reachability.keepOnly(new Set(devices.map((device) => device.external_id)));
+   */
+  keepOnly(externalIds) {
+    [...this.cameras.keys()]
+      .filter((externalId) => !externalIds.has(externalId))
+      .forEach((externalId) => this.cameras.delete(externalId));
+  }
+
+  /**
+   * Forget one camera, created again by the user.
+   * @param {string} externalId - The device external id.
+   * @example
+   * reachability.forget(device.external_id);
+   */
+  forget(externalId) {
+    this.cameras.delete(externalId);
+  }
+
+  /**
    * Tell whether a camera is currently reported offline.
    * @param {string} externalId - The device external id.
    * @returns {boolean} True after an "offline", until it answers again.

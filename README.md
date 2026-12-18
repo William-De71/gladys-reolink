@@ -169,10 +169,13 @@ integration adds three scene triggers and one scene action of its own.
   position (Preset) or by one step (Move); send the image of the camera in a message.
 - **Integration triggers**, for any camera or the ones picked:
   - `detection` ("Reolink: detection"): motion, person, vehicle or animal (`type` filter, empty = all), fired after
-    the image of the detection is published, so "Send a camera image" can follow directly;
+    the image of the detection is published. "Send a camera image" sends the camera picked in that action, so pick
+    the same camera in the trigger and in the action; with several cameras in the trigger, put the `camera_name`
+    variable in the message text;
   - `camera_offline` ("Reolink: camera offline"): after 3 failed checks in a row and at least a minute without an
-    answer. Behind a Home Hub, `GetChannelstatus` tells a sleeping camera (present) from a gone one (offline)
-    without waking it. A camera never seen since the start fires nothing;
+    answer (longer for a camera on a live ONVIF stream, seen once the stream fails). Behind a Home Hub,
+    `GetChannelstatus` tells a sleeping camera (present) from a gone one (offline) without waking it. A camera never
+    seen since the start fires nothing;
   - `camera_online` ("Reolink: camera back online"): only after a `camera_offline`.
 
   Variables: `camera_name`, and `type` (`motion`, `person`, `vehicle`, `animal`) for `detection`.
