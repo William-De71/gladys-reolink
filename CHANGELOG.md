@@ -5,6 +5,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/). This file is generated at
 each release from the Conventional Commits: do not edit it by hand.
 
+## [1.10.0] - 2026-12-19
+
+### Added
+
+- add scene triggers for detections and offline cameras ([#21](https://github.com/William-De71/gladys-reolink/pull/21), [10cc26d](https://github.com/William-De71/gladys-reolink/commit/10cc26d9bf54a61c7130dabebff8574d66ed2dd0))
+
 ## [1.9.0] - 2026-12-16
 
 ### Added
@@ -107,6 +113,7 @@ each release from the Conventional Commits: do not edit it by hand.
 
 * hold back the AI detections until Gladys can display them ([68a1d69](https://github.com/William-De71/gladys-reolink/commit/68a1d693911450472b55496c38585fd8019ed89e))
 
+[1.10.0]: https://github.com/William-De71/gladys-reolink/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/William-De71/gladys-reolink/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/William-De71/gladys-reolink/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/William-De71/gladys-reolink/compare/v1.6.0...v1.7.0
