@@ -47,6 +47,7 @@ src/reolink/commands.js     spotlight, siren, IR, PTZ steps and presets
 src/reolink/onvif.js        ONVIF pull-point events, clock sync, fallback
 src/reolink/events.js       detections (ONVIF or polled) and battery
 src/reolink/batteryGuard.js capture throttling on battery models
+src/reolink/reachability.js when a camera is reported offline / back online
 gladys-assistant-integration.json   manifest
 docs/{en,fr,de,es}.md       user documentation, re-hosted by the store
 .github/scripts/release.mjs version, changelog, bump (tested in test/)

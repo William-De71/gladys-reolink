@@ -163,14 +163,31 @@ de solo lectura, etiquetas OCI. Incluye `ffmpeg`, que solo sirve para reducir un
 
 ## Escenas
 
-La integración no declara disparadores ni acciones de escena propios: todo lo que informa una cámara es una
-**función de dispositivo**, que el editor de escenas de Gladys ya ofrece.
+Todo lo que informa una cámara es una **función de dispositivo**, que el editor de escenas de Gladys ya ofrece; la
+integración añade tres disparadores y una acción de escena propios.
 
 - **Disparadores**: «Si suena el timbre» en un timbre; un detector de movimiento llamado «Person», «Vehicle» o
   «Animal» pasa a 1 («cuando se detecta una persona en la verja»); la batería baja de un nivel; una cámara con
   batería empieza o deja de cargarse.
 - **Acciones**: encender o apagar el foco, la sirena o los LED infrarrojos; llevar una cámara motorizada a una
   posición guardada (Preset) o moverla un paso (Move); enviar la imagen de la cámara en un mensaje.
+- **Disparadores de la integración**, para todas las cámaras o las elegidas:
+  - `detection` («Reolink: detección»): movimiento, persona, vehículo o animal (filtro `type`, vacío = todos),
+    lanzado tras publicar la imagen de la detección. «Enviar una imagen de cámara» envía la cámara elegida en esa
+    acción: elija la misma cámara en el disparador y en la acción; con varias cámaras en el disparador, ponga la
+    variable `camera_name` en el texto del mensaje;
+  - `camera_offline` («Reolink: cámara sin conexión»): tras 3 comprobaciones fallidas seguidas y al menos un minuto
+    sin respuesta (más tiempo para una cámara con flujo ONVIF activo, vista cuando el flujo falla). Detrás de un Home Hub, `GetChannelstatus` distingue una cámara dormida (presente) de una
+    desaparecida (sin conexión) sin despertarla. Una cámara nunca vista desde el inicio no dispara nada;
+  - `camera_online` («Reolink: cámara de nuevo conectada»): solo después de un `camera_offline`.
+
+  Variables: `camera_name` y, para `detection`, `type` (`motion`, `person`, `vehicle`, `animal`).
+
+- **Acción de la integración** `take_fresh_image` («Reolink: tomar una imagen nueva»): toma de inmediato una nueva
+  imagen de una cámara, para el «Enviar una imagen de cámara» del core que sigue (si no, se envía la última imagen
+  tomada). Pasa por la protección de la batería como el botón «Actualizar las imágenes»: una cámara con batería
+  dormida se despierta, salvo por debajo de `battery_stop_all`. Un fallo solo hace fallar esa acción; la escena
+  continúa.
 
 Ejemplo: **Si** se detecta «Verja - Person» **entonces** encender «Verja - Spotlight», enviar la imagen de «Verja» a
 la familia y apagar el foco al cabo de 3 minutos.

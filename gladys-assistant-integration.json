@@ -442,6 +442,210 @@
       "timeout_seconds": 120
     }
   ],
+  "scene_triggers": [
+    {
+      "key": "detection",
+      "label": {
+        "en": "Reolink: detection",
+        "fr": "Reolink : détection",
+        "de": "Reolink: Erkennung",
+        "es": "Reolink: detección"
+      },
+      "description": {
+        "en": "A camera detects motion, a person, a vehicle or an animal. Fired once the image of the detection is published: to receive it, pick the same camera here and in \"Send a camera image\".",
+        "fr": "Une caméra détecte un mouvement, une personne, un véhicule ou un animal. Lancé une fois l'image de la détection publiée : pour la recevoir, choisissez la même caméra ici et dans « Envoyer une image de caméra ».",
+        "de": "Eine Kamera erkennt eine Bewegung, eine Person, ein Fahrzeug oder ein Tier. Ausgelöst, sobald das Bild der Erkennung veröffentlicht ist: Um es zu erhalten, wählen Sie hier und in „Kameraaufnahme senden“ dieselbe Kamera.",
+        "es": "Una cámara detecta un movimiento, una persona, un vehículo o un animal. Se lanza una vez publicada la imagen de la detección: para recibirla, elija la misma cámara aquí y en «Enviar una imagen de cámara»."
+      },
+      "fields": [
+        {
+          "key": "camera",
+          "type": "multi_select",
+          "source": "devices",
+          "label": {
+            "en": "Cameras",
+            "fr": "Caméras",
+            "de": "Kameras",
+            "es": "Cámaras"
+          },
+          "description": {
+            "en": "Empty: every camera.",
+            "fr": "Vide : toutes les caméras.",
+            "de": "Leer: alle Kameras.",
+            "es": "Vacío: todas las cámaras."
+          }
+        },
+        {
+          "key": "type",
+          "type": "multi_select",
+          "label": {
+            "en": "Detection",
+            "fr": "Détection",
+            "de": "Erkennung",
+            "es": "Detección"
+          },
+          "description": {
+            "en": "Empty: every detection.",
+            "fr": "Vide : toutes les détections.",
+            "de": "Leer: alle Erkennungen.",
+            "es": "Vacío: todas las detecciones."
+          },
+          "options": [
+            {
+              "value": "motion",
+              "label": {
+                "en": "Motion",
+                "fr": "Mouvement",
+                "de": "Bewegung",
+                "es": "Movimiento"
+              }
+            },
+            {
+              "value": "person",
+              "label": {
+                "en": "Person",
+                "fr": "Personne",
+                "de": "Person",
+                "es": "Persona"
+              }
+            },
+            {
+              "value": "vehicle",
+              "label": {
+                "en": "Vehicle",
+                "fr": "Véhicule",
+                "de": "Fahrzeug",
+                "es": "Vehículo"
+              }
+            },
+            {
+              "value": "animal",
+              "label": {
+                "en": "Animal",
+                "fr": "Animal",
+                "de": "Tier",
+                "es": "Animal"
+              }
+            }
+          ]
+        }
+      ],
+      "variables": [
+        {
+          "key": "camera_name",
+          "type": "string",
+          "label": {
+            "en": "Camera name",
+            "fr": "Nom de la caméra",
+            "de": "Kameraname",
+            "es": "Nombre de la cámara"
+          }
+        },
+        {
+          "key": "type",
+          "type": "string",
+          "label": {
+            "en": "Detection (motion, person, vehicle, animal)",
+            "fr": "Détection (motion, person, vehicle, animal)",
+            "de": "Erkennung (motion, person, vehicle, animal)",
+            "es": "Detección (motion, person, vehicle, animal)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "camera_offline",
+      "label": {
+        "en": "Reolink: camera offline",
+        "fr": "Reolink : caméra hors ligne",
+        "de": "Reolink: Kamera offline",
+        "es": "Reolink: cámara sin conexión"
+      },
+      "description": {
+        "en": "A camera stopped answering for at least a minute (power cut, Wi-Fi, empty battery, out of range of its hub). Longer for a camera sending its detections over ONVIF.",
+        "fr": "Une caméra ne répond plus depuis au moins une minute (coupure de courant, Wi-Fi, batterie vide, hors de portée de son hub). Plus longtemps pour une caméra qui envoie ses détections en ONVIF.",
+        "de": "Eine Kamera antwortet seit mindestens einer Minute nicht mehr (Stromausfall, WLAN, leerer Akku, außer Reichweite ihres Hubs). Länger bei einer Kamera, die ihre Erkennungen über ONVIF sendet.",
+        "es": "Una cámara no responde desde hace al menos un minuto (corte de luz, wifi, batería vacía, fuera del alcance de su hub). Más tiempo para una cámara que envía sus detecciones por ONVIF."
+      },
+      "fields": [
+        {
+          "key": "camera",
+          "type": "multi_select",
+          "source": "devices",
+          "label": {
+            "en": "Cameras",
+            "fr": "Caméras",
+            "de": "Kameras",
+            "es": "Cámaras"
+          },
+          "description": {
+            "en": "Empty: every camera.",
+            "fr": "Vide : toutes les caméras.",
+            "de": "Leer: alle Kameras.",
+            "es": "Vacío: todas las cámaras."
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "camera_name",
+          "type": "string",
+          "label": {
+            "en": "Camera name",
+            "fr": "Nom de la caméra",
+            "de": "Kameraname",
+            "es": "Nombre de la cámara"
+          }
+        }
+      ]
+    },
+    {
+      "key": "camera_online",
+      "label": {
+        "en": "Reolink: camera back online",
+        "fr": "Reolink : caméra de nouveau en ligne",
+        "de": "Reolink: Kamera wieder online",
+        "es": "Reolink: cámara de nuevo conectada"
+      },
+      "description": {
+        "en": "A camera reported offline answers again.",
+        "fr": "Une caméra signalée hors ligne répond de nouveau.",
+        "de": "Eine als offline gemeldete Kamera antwortet wieder.",
+        "es": "Una cámara señalada sin conexión vuelve a responder."
+      },
+      "fields": [
+        {
+          "key": "camera",
+          "type": "multi_select",
+          "source": "devices",
+          "label": {
+            "en": "Cameras",
+            "fr": "Caméras",
+            "de": "Kameras",
+            "es": "Cámaras"
+          },
+          "description": {
+            "en": "Empty: every camera.",
+            "fr": "Vide : toutes les caméras.",
+            "de": "Leer: alle Kameras.",
+            "es": "Vacío: todas las cámaras."
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "camera_name",
+          "type": "string",
+          "label": {
+            "en": "Camera name",
+            "fr": "Nom de la caméra",
+            "de": "Kameraname",
+            "es": "Nombre de la cámara"
+          }
+        }
+      ]
+    }
+  ],
   "scene_actions": [
     {
       "key": "take_fresh_image",
