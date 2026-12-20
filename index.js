@@ -1093,6 +1093,10 @@ gladys.onWidgetAction(WIDGETS.DETECTIONS, async (actionKey, params, { settings, 
   const { cameras, kinds } = await detectionsWidget(settings);
   const state = detectionsBrowser.stateOf(settings);
   const { list } = matchingDetections(detectionImages.list(), state, cameras, kinds);
+  const browsing = actionKey === WIDGET_ACTIONS.OLDER || actionKey === WIDGET_ACTIONS.NEWER;
+  if (browsing && list.length === 0) {
+    return WIDGET_TEXTS.noDetectionImage;
+  }
   switch (actionKey) {
     case WIDGET_ACTIONS.OLDER:
       // An empty message shows nothing: the image itself changes.
@@ -1231,6 +1235,8 @@ gladys.onDeviceCreated(async (device) => {
   // The SDK already forgot what publishChangedStates sent; the watcher keeps
   // its own memory of the battery and detections, forgotten here too.
   watcher.forgetDevice(device.external_id);
+  // Its camera filter lists the new camera.
+  detectionsNudger.nudge();
   if (isBatteryDevice(device)) {
     batteryGuard.trackBatteryCamera(device.external_id);
   }
@@ -1256,6 +1262,15 @@ gladys.onDeviceCreated(async (device) => {
   }
 });
 
+// --- A camera was deleted by the user ----------------------------------------
+// Its detection images are pictures of the people who passed by: they go with
+// it. The ones of a camera deleted while the integration was stopped go at the
+// next start (`connected`).
+gladys.onDeviceDeleted(async (device) => {
+  await detectionImages.forget(device.external_id);
+  detectionsNudger.nudge();
+});
+
 // --- Configuration updated by the user ---------------------------------------
 gladys.onConfigUpdated(async () => {
   logger.info('onConfigUpdated -> reloading the configuration');
@@ -1279,6 +1294,7 @@ gladys.on('connected', async () => {
     await detectionImages.load();
     // Load the devices the user created, so the event watcher knows what to poll.
     const devices = await gladys.getDevices();
+    await detectionImages.keepOnly(new Set(devices.map((device) => device.external_id)));
     await publishDevices();
     if (isConfigured(config)) {
       // Thresholds before anything captures, and battery models declared before

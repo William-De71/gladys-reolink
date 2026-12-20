@@ -7,15 +7,20 @@
 // of a detection is saved under `/data`, the one writable place of the
 // container, with the camera, the type and the time.
 //
-// Bounded: the last few images per camera AND per type, so that a run of
-// motions (a light turning on) never pushes a person out. One JPEG file per
-// image, named by its content: a person and a motion caught by the same
-// capture share one file. An index lists the detections; both are replaced
-// through a rename, so a container stopped mid-write never leaves half a file.
+// These are pictures of the people who passed by, so they are bounded three
+// ways: the last few images per camera AND per type (a run of motions, a light
+// turning on, never pushes a person out), a total size for all the cameras
+// (an NVR has 16 of them), and an age. The images of a camera go with it when
+// it is deleted from Gladys.
+//
+// One JPEG file per image, named by its content: a person and a motion caught
+// by the same capture share one file. An index lists the detections; both are
+// replaced through a rename, so a container stopped mid-write never leaves half
+// a file.
 // -----------------------------------------------------------------------------
 
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, readdir, rename, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { logger } from '@gladysassistant/integration-sdk';
 import { rawBase64 } from './widgetImages.js';
@@ -29,6 +34,15 @@ const KEY_REGEX = /^det-[0-9a-f]{20}$/;
 export const DETECTION_IMAGES_PER_TYPE = 8;
 
 /**
+ * The most the images take, all cameras together. 8 images of 5 types make
+ * about 6 MB per camera: reached past 8 cameras full, an NVR of 16 channels.
+ */
+export const DETECTION_IMAGES_MAX_BYTES = 50 * 1024 * 1024;
+
+/** How long an image is kept: enough to look back at a weekend away. */
+export const DETECTION_IMAGES_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
  * Sort detections newest first (stable: same time, order of arrival).
  * @param {object[]} entries - The detections.
  * @returns {object[]} A new array.
@@ -40,21 +54,36 @@ function newestFirst(entries) {
 }
 
 /**
- * Keep the newest `keep` detections of each camera and type.
- * @param {object[]} entries - The detections, newest first.
- * @param {number} keep - How many per camera and type.
+ * Apply the bounds: the age, then the newest `keep` of each camera and type,
+ * then the total size, the oldest going first.
+ * @param {object[]} entries - The detections, newest first, each with its `bytes`.
+ * @param {{ keep: number, maxBytes: number, maxAgeMs: number }} bounds - The bounds.
+ * @param {number} now - The current time, in ms.
  * @returns {object[]} The kept ones, newest first.
  * @example
- * prune(entries, 8);
+ * prune(entries, { keep: 8, maxBytes: 50 * 1024 * 1024, maxAgeMs: 7 * 86400000 }, Date.now());
  */
-function prune(entries, keep) {
+function prune(entries, { keep, maxBytes, maxAgeMs }, now) {
   const counts = new Map();
-  return entries.filter((entry) => {
+  const kept = entries.filter((entry) => {
+    if (now - entry.at > maxAgeMs) {
+      return false;
+    }
     const group = `${entry.camera}\u0000${entry.kind}`;
     const count = (counts.get(group) || 0) + 1;
     counts.set(group, count);
     return count <= keep;
   });
+  // A file shared by two detections counts once.
+  const sizes = new Map(kept.map((entry) => [entry.key, entry.bytes]));
+  let total = [...sizes.values()].reduce((sum, bytes) => sum + bytes, 0);
+  while (total > maxBytes && kept.length > 1) {
+    const oldest = kept.pop();
+    if (!kept.some((entry) => entry.key === oldest.key)) {
+      total -= oldest.bytes;
+    }
+  }
+  return kept;
 }
 
 /**
@@ -69,12 +98,23 @@ export class DetectionImages {
    * @param {object} options - Options.
    * @param {string} options.dir - The folder, created when needed.
    * @param {number} [options.keep] - Images kept per camera and type.
+   * @param {number} [options.maxBytes] - The most they take, all together.
+   * @param {number} [options.maxAgeMs] - How long one is kept.
+   * @param {() => number} [options.now] - The clock.
    */
-  constructor({ dir, keep = DETECTION_IMAGES_PER_TYPE }) {
+  constructor({
+    dir,
+    keep = DETECTION_IMAGES_PER_TYPE,
+    maxBytes = DETECTION_IMAGES_MAX_BYTES,
+    maxAgeMs = DETECTION_IMAGES_MAX_AGE_MS,
+    now = Date.now,
+  }) {
     this.dir = dir;
-    this.keep = keep;
-    /** @type {{ camera: string, kind: string, at: number, key: string }[]} Newest first. */
+    this.bounds = { keep, maxBytes, maxAgeMs };
+    this.now = now;
+    /** @type {{ camera: string, kind: string, at: number, key: string, bytes: number }[]} Newest first. */
     this.entries = [];
+    this.expiring = false;
     // The writes run one after the other: two detections a second apart must
     // not write the index at the same time.
     this.queue = Promise.resolve();
@@ -94,7 +134,8 @@ export class DetectionImages {
 
   /**
    * Read the saved detections, and remove the files no detection uses (a write
-   * cut by a stop). Never rejects: an unreadable index starts empty. Queued
+   * cut by a stop) and the detections whose file is gone. Never rejects: an
+   * unreadable index starts empty. Queued
    * with the writes: run on every reconnection, it must not sweep the file of
    * a detection being saved.
    * @returns {Promise<void>} Resolves once read.
@@ -123,7 +164,7 @@ export class DetectionImages {
       }
       return;
     }
-    const loaded = (
+    const listed = (
       saved?.version === FILE_VERSION && Array.isArray(saved.entries) ? saved.entries : []
     )
       .map((entry) => ({
@@ -139,9 +180,30 @@ export class DetectionImages {
           Number.isFinite(entry.at) &&
           KEY_REGEX.test(String(entry.key)),
       );
+    // The size of each file, read rather than trusted: it also drops a
+    // detection whose file was removed by hand.
+    const sizes = new Map(
+      await Promise.all(
+        [...new Set(listed.map((entry) => entry.key))].map(async (key) => [
+          key,
+          await stat(this.fileOf(key)).then(
+            (file) => file.size,
+            () => null,
+          ),
+        ]),
+      ),
+    );
+    const loaded = listed
+      .filter((entry) => sizes.get(entry.key) !== null)
+      .map((entry) => ({ ...entry, bytes: sizes.get(entry.key) }));
     // Merged with what this run already recorded: a detection may come in
     // before the index is read.
-    this.entries = prune(newestFirst([...this.entries, ...loaded]), this.keep);
+    const entries = prune(newestFirst([...this.entries, ...loaded]), this.bounds, this.now());
+    this.entries = entries;
+    if (entries.length !== listed.length) {
+      // Pruned by age or by a lower bound: the index says so too.
+      await this.saveIndex(entries).catch(() => {});
+    }
     await this.removeUnused();
   }
 
@@ -202,12 +264,16 @@ export class DetectionImages {
     try {
       await mkdir(this.dir, { recursive: true });
       const file = this.fileOf(key);
-      if (!this.entries.some((entry) => entry.key === key)) {
-        await writeFile(`${file}.tmp`, Buffer.from(raw, 'base64'));
+      let bytes = this.entries.find((entry) => entry.key === key)?.bytes;
+      if (bytes === undefined) {
+        const content = Buffer.from(raw, 'base64');
+        await writeFile(`${file}.tmp`, content);
         await rename(`${file}.tmp`, file);
+        bytes = content.length;
       }
       const before = new Set([key, ...this.entries.map((entry) => entry.key)]);
-      const entries = prune(newestFirst([{ camera, kind, at, key }, ...this.entries]), this.keep);
+      const added = { camera, kind, at, key, bytes };
+      const entries = prune(newestFirst([added, ...this.entries]), this.bounds, this.now());
       await this.saveIndex(entries);
       // Listed only once its file and the index are written: the widget never
       // shows a detection whose image is missing.
@@ -219,7 +285,7 @@ export class DetectionImages {
           .map((old) => unlink(this.fileOf(old)).catch(() => {})),
       );
       this.writeFailed = false;
-      return true;
+      return entries.includes(added);
     } catch (e) {
       if (!this.writeFailed) {
         logger.warn(`The image of a detection could not be saved: ${e.message}`);
@@ -227,6 +293,73 @@ export class DetectionImages {
       this.writeFailed = true;
       return false;
     }
+  }
+
+  /**
+   * Remove the images of one camera, deleted from Gladys. Never rejects.
+   * @param {string} camera - The device external id.
+   * @returns {Promise<boolean>} True when some were removed.
+   * @example
+   * await images.forget(device.external_id);
+   */
+  forget(camera) {
+    return this.remove((entry) => entry.camera === camera);
+  }
+
+  /**
+   * Remove the images of the cameras no longer in Gladys: deleted while the
+   * integration was stopped. Never rejects.
+   * @param {Set<string>} cameras - The external ids of the devices in Gladys.
+   * @returns {Promise<boolean>} True when some were removed.
+   * @example
+   * await images.keepOnly(new Set(devices.map((device) => device.external_id)));
+   */
+  keepOnly(cameras) {
+    return this.remove((entry) => !cameras.has(entry.camera));
+  }
+
+  /**
+   * Remove the images older than the age bound, once nothing else is written.
+   * Never rejects.
+   * @returns {Promise<boolean>} True when some were removed.
+   * @example
+   * await images.expire();
+   */
+  expire() {
+    return this.remove((entry) => this.now() - entry.at > this.bounds.maxAgeMs);
+  }
+
+  /**
+   * Remove some detections, queued with the writes. The memory and the files
+   * go even if the index cannot be written: read back, a detection whose file
+   * is gone is dropped.
+   * @param {(entry: object) => boolean} removed - Tells the detections to remove.
+   * @returns {Promise<boolean>} True when some were removed.
+   * @example
+   * await images.remove((entry) => entry.camera === 'reolink:UID');
+   */
+  remove(removed) {
+    const run = this.queue.then(async () => {
+      const entries = this.entries.filter((entry) => !removed(entry));
+      if (entries.length === this.entries.length) {
+        return false;
+      }
+      const kept = new Set(entries.map((entry) => entry.key));
+      const gone = [...new Set(this.entries.map((entry) => entry.key))].filter(
+        (key) => !kept.has(key),
+      );
+      this.entries = entries;
+      await this.saveIndex(entries).catch((e) =>
+        logger.warn(`The index of the detection images could not be saved: ${e.message}`),
+      );
+      await Promise.all(gone.map((key) => unlink(this.fileOf(key)).catch(() => {})));
+      return true;
+    });
+    this.queue = run.then(
+      () => {},
+      () => {},
+    );
+    return run.catch(() => false);
   }
 
   /**
@@ -240,20 +373,35 @@ export class DetectionImages {
     const file = join(this.dir, INDEX_FILE);
     const content = {
       version: FILE_VERSION,
-      entries: entries.map((entry) => ({ ...entry, at: new Date(entry.at).toISOString() })),
+      // Not the size: read from the file itself on load.
+      entries: entries.map(({ camera, kind, at, key }) => ({
+        camera,
+        kind,
+        at: new Date(at).toISOString(),
+        key,
+      })),
     };
     await writeFile(`${file}.tmp`, JSON.stringify(content));
     await rename(`${file}.tmp`, file);
   }
 
   /**
-   * The saved detections.
-   * @returns {object[]} `{ camera, kind, at, key }`, newest first.
+   * The saved detections, without the ones past the age bound: those are
+   * removed in the background, a widget that nobody looks at writing nothing.
+   * @returns {object[]} `{ camera, kind, at, key, bytes }`, newest first.
    * @example
    * images.list();
    */
   list() {
-    return [...this.entries];
+    const now = this.now();
+    const fresh = this.entries.filter((entry) => now - entry.at <= this.bounds.maxAgeMs);
+    if (fresh.length !== this.entries.length && !this.expiring) {
+      this.expiring = true;
+      this.expire().finally(() => {
+        this.expiring = false;
+      });
+    }
+    return fresh;
   }
 
   /**

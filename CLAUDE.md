@@ -84,6 +84,9 @@ docs/{en,fr,de,es}.md       user documentation, re-hosted by the store
   `detections.json`, the detection times of the widgets, and
   `detection-images/`, the images of the last detections); captures go through
   pipes, never temporary files.
+- **Detection images are personal data**: they can show people. Keep them
+  bounded (count per camera and type, total size, age), remove them with their
+  camera, serve them only to the widget, and say in the docs what is kept.
 - **Four languages.** Every user-facing text (manifest, action results,
   `docs/*.md`, README) exists in English, French, German and Spanish, with the
   vocabulary of the Gladys interface. `test/i18n.test.js` checks it. Feature

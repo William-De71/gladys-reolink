@@ -45,6 +45,23 @@ export const ALL = 'all';
  */
 export const WIDGET_TTL_SECONDS = 60;
 
+/**
+ * How long the core keeps the content of the detections widget: it changes on
+ * a new detection image, nudged, and on a button, which reloads it. Up to the
+ * next midnight at most, when "today" becomes a date.
+ * @param {number} now - The current time, in ms.
+ * @returns {number} Seconds, within the 10 to 3600 of the core.
+ * @example
+ * detectionsTtl(Date.now()); // 3600, or less before midnight
+ */
+export function detectionsTtl(now) {
+  const midnight = new Date(now);
+  midnight.setHours(24, 0, 0, 0);
+  // A few seconds past midnight, so that the next content is already dated.
+  const untilMidnight = Math.ceil((midnight.getTime() - now) / 1000) + 5;
+  return Math.max(10, Math.min(3600, untilMidnight));
+}
+
 /** The core shows at most 8 rows in a list. */
 export const OVERVIEW_MAX_CAMERAS = 8;
 
@@ -541,7 +558,7 @@ export function buildDetectionsContent({
   const t = (text) => pick(text, language);
   if (cameras.length === 0) {
     return {
-      ttl_seconds: WIDGET_TTL_SECONDS,
+      ttl_seconds: detectionsTtl(now),
       components: [{ type: 'text', variant: 'body', text: t(WIDGET_TEXTS.noCamera) }],
     };
   }
@@ -582,25 +599,23 @@ export function buildDetectionsContent({
     ],
   });
 
-  if (list.length > 0) {
-    components.push(
-      {
-        type: 'button',
-        label: t(WIDGET_TEXTS.older),
-        icon: 'chevron-left',
-        style: 'secondary',
-        action: { key: WIDGET_ACTIONS.OLDER },
-      },
-      {
-        type: 'button',
-        label: t(WIDGET_TEXTS.newer),
-        icon: 'chevron-right',
-        style: 'secondary',
-        action: { key: WIDGET_ACTIONS.NEWER },
-      },
-    );
-  }
+  // Always the four buttons, so that none moves: at an end, or with nothing
+  // to browse, Older and Newer answer with a message.
   components.push(
+    {
+      type: 'button',
+      label: t(WIDGET_TEXTS.older),
+      icon: 'chevron-left',
+      style: 'secondary',
+      action: { key: WIDGET_ACTIONS.OLDER },
+    },
+    {
+      type: 'button',
+      label: t(WIDGET_TEXTS.newer),
+      icon: 'chevron-right',
+      style: 'secondary',
+      action: { key: WIDGET_ACTIONS.NEWER },
+    },
     {
       type: 'button',
       label: t(WIDGET_TEXTS.camera),
@@ -646,7 +661,7 @@ export function buildDetectionsContent({
       },
     },
   );
-  return { ttl_seconds: WIDGET_TTL_SECONDS, components };
+  return { ttl_seconds: detectionsTtl(now), components };
 }
 
 /**

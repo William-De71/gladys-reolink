@@ -373,7 +373,7 @@ export const WIDGET_TEXTS = {
   allTypes: { en: 'All', fr: 'Tous' },
   older: { en: 'Older', fr: 'Plus ancienne' },
   newer: { en: 'Newer', fr: 'Plus récente' },
-  noOlder: { en: 'No older detection.', fr: 'Pas de détection plus ancienne.' },
+  noOlder: { en: 'This is the oldest detection.', fr: "C'est la détection la plus ancienne." },
   noNewer: { en: 'This is the newest detection.', fr: "C'est la détection la plus récente." },
   noDetectionImage: {
     en: 'No detection image yet: each new detection adds its image here.',

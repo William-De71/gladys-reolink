@@ -22,6 +22,7 @@ import {
   buildDetectionsContent,
   matchingDetections,
   browseDetections,
+  detectionsTtl,
 } from '../src/widgets.js';
 import { DETECTION_KINDS } from '../src/reolink/events.js';
 import { WidgetImages } from '../src/widgetImages.js';
@@ -407,14 +408,15 @@ test('a filter on a camera no longer shown, or a type none has, falls back to al
   assert.equal(matchingDetections(ENTRIES, state, [GATE], KINDS).list.length, 1);
 });
 
-test('the detections widget with nothing saved yet keeps its filter buttons', () => {
+test('the detections widget with nothing saved yet keeps its four buttons', () => {
   const content = detectionsContent({ camera: ALL, kind: ALL, shown: null }, []);
   assert.deepEqual(validateWidgetContent(content), []);
   assert.match(byType(content, 'text')[0].text, /^Pas encore d'image de détection/);
   assert.equal(byType(content, 'image').length, 0);
+  // In place, so that none moves when the first image comes.
   assert.deepEqual(
     byType(content, 'button').map((button) => button.action.key),
-    ['filter_camera', 'filter_type'],
+    ['older', 'newer', 'filter_camera', 'filter_type'],
   );
 
   const none = buildDetectionsContent({
@@ -454,4 +456,12 @@ test('each widget settings has its own state', () => {
   one.kind = 'people';
   assert.equal(browser.stateOf({ cameras: ['a', 'b'] }).kind, 'people', 'same cameras, any order');
   assert.equal(browser.stateOf({ cameras: [] }).kind, ALL);
+});
+
+test('the detections widget is kept an hour, and refreshed just after midnight', () => {
+  assert.equal(detectionsTtl(new Date(2026, 11, 18, 15, 0).getTime()), 3600);
+  // 23:30: refreshed at 00:00:05, its times of the day before dated.
+  assert.equal(detectionsTtl(new Date(2026, 11, 18, 23, 30).getTime()), 30 * 60 + 5);
+  assert.equal(detectionsTtl(new Date(2026, 11, 18, 23, 59, 59).getTime()), 10, 'the core minimum');
+  assert.equal(detectionsContent({ camera: ALL, kind: ALL, shown: null }).ttl_seconds, 3600);
 });

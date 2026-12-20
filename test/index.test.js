@@ -239,7 +239,7 @@ test('the overview lists every camera when none is chosen', async () => {
   );
 });
 
-test('the detections widget starts empty, with its filter buttons', async () => {
+test('the detections widget starts empty, with its four buttons', async () => {
   const ack = await gladys.fake.widgetGet('detections', {
     settings: { cameras: [] },
     language: 'fr',
@@ -249,8 +249,14 @@ test('the detections widget starts empty, with its filter buttons', async () => 
   const buttons = ack.data.content.components.filter((component) => component.type === 'button');
   assert.deepEqual(
     buttons.map((button) => button.label),
-    ['Caméra', 'Type'],
+    ['Plus ancienne', 'Plus récente', 'Caméra', 'Type'],
   );
+  // Nothing to browse yet: a message rather than nothing.
+  const older = await gladys.fake.widgetAction('detections', 'older', undefined, {
+    settings: { cameras: [] },
+  });
+  assert.equal(older.success, true, older.error);
+  assert.match(older.data.message.fr, /^Pas encore d'image de détection/);
 
   const filtered = await gladys.fake.widgetAction('detections', 'filter_type', undefined, {
     settings: { cameras: [] },
