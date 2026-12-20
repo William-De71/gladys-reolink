@@ -9,9 +9,9 @@
 //
 // These are pictures of the people who passed by, so nothing is saved until a
 // detections widget is shown once (a user who never places one keeps no
-// picture), and they are bounded three ways: the last few images per camera AND per type (a run of motions, a light
-// turning on, never pushes a person out), a total size for all the cameras
-// (an NVR has 16 of them), and an age. The images of a camera go with it when
+// picture), and they are bounded three ways: the last few images per camera
+// AND per type (a run of motions, a light turning on, never pushes a person
+// out), a total size for all the cameras (an NVR has 16 of them), and an age. The images of a camera go with it when
 // it is deleted from Gladys.
 //
 // One JPEG file per image, named by its content: a person and a motion caught

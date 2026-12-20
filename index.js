@@ -1271,10 +1271,9 @@ gladys.onDeviceCreated(async (device) => {
 // it. The ones of a camera deleted while the integration was stopped go at the
 // next start (`connected`).
 gladys.onDeviceDeleted(async (device) => {
-  // The SDK already removed it from `gladys.devices`.
-  const present = new Set((gladys.devices || []).map((entry) => entry.external_id));
-  present.delete(device.external_id);
-  detectionLog.keepOnly(present);
+  // This camera only: a list of the devices still there, read right after a
+  // start, could be empty and would take the other cameras with it.
+  detectionLog.forget(device.external_id);
   widgetImages.forget(device.external_id);
   await detectionImages.forget(device.external_id);
   // The widgets no longer list it: read the devices again for them.
