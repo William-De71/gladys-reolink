@@ -103,6 +103,21 @@ export class DetectionLog {
   }
 
   /**
+   * Forget the cameras no longer in Gladys: deleted, live or while the
+   * integration was stopped.
+   * @param {Set<string>} externalIds - The device external ids still in Gladys.
+   * @example
+   * log.keepOnly(new Set(devices.map((device) => device.external_id)));
+   */
+  keepOnly(externalIds) {
+    const gone = [...this.cameras.keys()].filter((externalId) => !externalIds.has(externalId));
+    gone.forEach((externalId) => this.cameras.delete(externalId));
+    if (gone.length > 0) {
+      this.scheduleSave();
+    }
+  }
+
+  /**
    * The last detection times of one camera.
    * @param {string} externalId - The device external id.
    * @returns {Record<string, number>} The time of each kind seen, in ms.

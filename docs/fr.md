@@ -121,7 +121,7 @@ Afficher un widget ne réveille jamais une caméra : il montre la dernière imag
 
 #### Les images gardées par le widget Détections Reolink
 
-Ces images peuvent montrer des personnes passées devant vos caméras. L'intégration garde, pour chaque détection, l'image prise à son début, avec la caméra, le type et l'heure, et rien d'autre :
+Ces images peuvent montrer des personnes passées devant vos caméras. Rien n'est gardé tant qu'aucun widget **Détections Reolink** n'a été affiché. Ensuite, l'intégration garde, pour chaque détection, l'image prise à son début, avec la caméra, le type et l'heure, et rien d'autre :
 
 - **où** : dans le dossier de données de l'intégration, sur votre Gladys ;
 - **combien** : les 8 dernières images de chaque type pour chaque caméra, pour qu'une suite de mouvements ne chasse pas l'image d'une personne, et 50 Mo au plus pour toutes les caméras ensemble, les plus anciennes partant d'abord ;

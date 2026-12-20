@@ -66,3 +66,15 @@ test('an unreadable file or an unwritable /data never stops the integration', as
   assert.deepEqual(Object.keys(nowhere.timesOf('cam-1')), ['motion']);
   await nowhere.flush();
 });
+
+test('the times of a camera no longer in Gladys are forgotten, in the file too', async (t) => {
+  const file = join(await dataDir(t), 'detections.json');
+  const log = new DetectionLog({ file, now: () => AT, saveDelayMs: 60_000 });
+  log.record('cam-1', 'people');
+  log.record('cam-2', 'motion');
+  await log.flush();
+  log.keepOnly(new Set(['cam-2']));
+  await log.flush();
+  assert.deepEqual(log.timesOf('cam-1'), {});
+  assert.deepEqual(Object.keys(JSON.parse(await readFile(file, 'utf8')).cameras), ['cam-2']);
+});

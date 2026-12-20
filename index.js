@@ -1079,6 +1079,9 @@ async function detectionsWidget(settings) {
 
 gladys.onWidgetGet(WIDGETS.DETECTIONS, async ({ settings, language }) => {
   widgetLanguage = language || 'en';
+  // The first one shown starts the saving of the images: a user who never
+  // places this widget keeps no picture.
+  await detectionImages.enable();
   const { cameras, kinds } = await detectionsWidget(settings);
   return buildDetectionsContent({
     entries: detectionImages.list(),
@@ -1235,7 +1238,8 @@ gladys.onDeviceCreated(async (device) => {
   // The SDK already forgot what publishChangedStates sent; the watcher keeps
   // its own memory of the battery and detections, forgotten here too.
   watcher.forgetDevice(device.external_id);
-  // Its camera filter lists the new camera.
+  // Its camera filter lists the new camera: read the devices again for it.
+  devicesRead = null;
   detectionsNudger.nudge();
   if (isBatteryDevice(device)) {
     batteryGuard.trackBatteryCamera(device.external_id);
@@ -1267,7 +1271,15 @@ gladys.onDeviceCreated(async (device) => {
 // it. The ones of a camera deleted while the integration was stopped go at the
 // next start (`connected`).
 gladys.onDeviceDeleted(async (device) => {
+  // The SDK already removed it from `gladys.devices`.
+  const present = new Set((gladys.devices || []).map((entry) => entry.external_id));
+  present.delete(device.external_id);
+  detectionLog.keepOnly(present);
+  widgetImages.forget(device.external_id);
   await detectionImages.forget(device.external_id);
+  // The widgets no longer list it: read the devices again for them.
+  devicesRead = null;
+  widgetNudger.nudge();
   detectionsNudger.nudge();
 });
 
@@ -1294,7 +1306,9 @@ gladys.on('connected', async () => {
     await detectionImages.load();
     // Load the devices the user created, so the event watcher knows what to poll.
     const devices = await gladys.getDevices();
-    await detectionImages.keepOnly(new Set(devices.map((device) => device.external_id)));
+    const present = new Set(devices.map((device) => device.external_id));
+    detectionLog.keepOnly(present);
+    await detectionImages.keepOnly(present);
     await publishDevices();
     if (isConfigured(config)) {
       // Thresholds before anything captures, and battery models declared before

@@ -16,6 +16,16 @@ const CLOCK = () => 1_000_000;
 const jpeg = (n) => `image/jpg;base64,${Buffer.from(`jpeg-${n}`).toString('base64')}`;
 
 /**
+ * The images once a detections widget was shown, which starts the saving.
+ * @param {DetectionImages} images - The images.
+ * @returns {Promise<DetectionImages>} The same, saving.
+ */
+async function shown(images) {
+  await images.enable();
+  return images;
+}
+
+/**
  * Run a test in a fresh folder, removed afterwards.
  * @param {Function} body - `(dir) => Promise`.
  * @returns {Promise<void>} Resolves once done.
@@ -31,7 +41,7 @@ async function inFolder(body) {
 
 test('a detection image is saved, listed and served', () =>
   inFolder(async (dir) => {
-    const images = new DetectionImages({ now: CLOCK, dir });
+    const images = await shown(new DetectionImages({ now: CLOCK, dir }));
     assert.equal(await images.add('cam-1', 'people', 1000, jpeg(1)), true);
     const [entry] = images.list();
     assert.equal(entry.camera, 'cam-1');
@@ -46,7 +56,7 @@ test('a detection image is saved, listed and served', () =>
 
 test('the last images are kept per camera and per type: motions never push a person out', () =>
   inFolder(async (dir) => {
-    const images = new DetectionImages({ now: CLOCK, dir });
+    const images = await shown(new DetectionImages({ now: CLOCK, dir }));
     await images.add('cam-1', 'people', 1, jpeg(0));
     for (let i = 1; i <= DETECTION_IMAGES_PER_TYPE + 3; i += 1) {
       await images.add('cam-1', 'motion', 1 + i, jpeg(i));
@@ -70,7 +80,7 @@ test('the last images are kept per camera and per type: motions never push a per
 
 test('one capture for two types is one file, kept while either uses it', () =>
   inFolder(async (dir) => {
-    const images = new DetectionImages({ now: CLOCK, dir, keep: 1 });
+    const images = await shown(new DetectionImages({ now: CLOCK, dir, keep: 1 }));
     await images.add('cam-1', 'motion', 1, jpeg(1));
     await images.add('cam-1', 'people', 1, jpeg(1));
     assert.equal(images.list().length, 2);
@@ -84,7 +94,7 @@ test('one capture for two types is one file, kept while either uses it', () =>
 
 test('the saved detections come back after a restart, unused files are swept', () =>
   inFolder(async (dir) => {
-    const first = new DetectionImages({ now: CLOCK, dir });
+    const first = await shown(new DetectionImages({ now: CLOCK, dir }));
     await first.add('cam-1', 'people', 1000, jpeg(1));
     await first.add('cam-2', 'vehicle', 2000, jpeg(2));
     // A write cut by a stop leaves a file no detection uses.
@@ -102,7 +112,7 @@ test('the saved detections come back after a restart, unused files are swept', (
 
 test('an unreadable or foreign index starts empty', () =>
   inFolder(async (dir) => {
-    const images = new DetectionImages({ now: CLOCK, dir });
+    const images = await shown(new DetectionImages({ now: CLOCK, dir }));
     await images.load(); // no folder yet
     assert.deepEqual(images.list(), []);
     await images.add('cam-1', 'motion', 1, jpeg(1));
@@ -116,7 +126,9 @@ test('an image that cannot be written is not listed, and never throws', () =>
   inFolder(async (dir) => {
     // The folder is a file: every write fails.
     await writeFile(join(dir, '..', 'blocker'), '');
-    const images = new DetectionImages({ now: CLOCK, dir: join(dir, '..', 'blocker', 'images') });
+    const images = await shown(
+      new DetectionImages({ now: CLOCK, dir: join(dir, '..', 'blocker', 'images') }),
+    );
     assert.equal(await images.add('cam-1', 'motion', 1, jpeg(1)), false);
     assert.deepEqual(images.list(), []);
     // Not an image: ignored.
@@ -126,7 +138,7 @@ test('an image that cannot be written is not listed, and never throws', () =>
 
 test('the index is plain JSON with ISO times', () =>
   inFolder(async (dir) => {
-    const images = new DetectionImages({ now: CLOCK, dir });
+    const images = await shown(new DetectionImages({ now: CLOCK, dir }));
     await images.add('cam-1', 'doorbell', Date.UTC(2026, 11, 18, 21, 39), jpeg(1));
     const saved = JSON.parse(await readFile(join(dir, 'index.json'), 'utf8'));
     assert.equal(saved.version, 1);
@@ -143,7 +155,7 @@ const jpegFiles = async (dir) => (await readdir(dir)).filter((name) => name.ends
 test('past the total size, the oldest images go first, a shared file counted once', () =>
   inFolder(async (dir) => {
     // Every test image is 6 bytes ("jpeg-<n>"): room for 3.
-    const images = new DetectionImages({ now: CLOCK, dir, maxBytes: 18 });
+    const images = await shown(new DetectionImages({ now: CLOCK, dir, maxBytes: 18 }));
     await images.add('cam-1', 'people', 1, jpeg(1));
     await images.add('cam-2', 'motion', 2, jpeg(2));
     await images.add('cam-2', 'people', 2, jpeg(2));
@@ -160,7 +172,7 @@ test('past the total size, the oldest images go first, a shared file counted onc
 test('an image past the age bound is no longer listed, then removed from the disk', () =>
   inFolder(async (dir) => {
     let now = 1000;
-    const images = new DetectionImages({ dir, maxAgeMs: 5000, now: () => now });
+    const images = await shown(new DetectionImages({ dir, maxAgeMs: 5000, now: () => now }));
     await images.add('cam-1', 'people', 1000, jpeg(1));
     await images.add('cam-1', 'motion', 4000, jpeg(2));
     now = 5500;
@@ -186,7 +198,7 @@ test('an image past the age bound is no longer listed, then removed from the dis
 
 test('the images of a deleted camera are removed, from memory and from the disk', () =>
   inFolder(async (dir) => {
-    const images = new DetectionImages({ now: CLOCK, dir });
+    const images = await shown(new DetectionImages({ now: CLOCK, dir }));
     await images.add('cam-1', 'people', 1, jpeg(1));
     await images.add('cam-2', 'people', 2, jpeg(2));
     await images.add('cam-3', 'motion', 3, jpeg(3));
@@ -216,7 +228,7 @@ test('the images of a deleted camera are removed, from memory and from the disk'
 
 test('a detection whose file is gone is dropped when read back', () =>
   inFolder(async (dir) => {
-    const first = new DetectionImages({ now: CLOCK, dir });
+    const first = await shown(new DetectionImages({ now: CLOCK, dir }));
     await first.add('cam-1', 'people', 1, jpeg(1));
     await first.add('cam-1', 'motion', 2, jpeg(2));
     const [motion] = first.list();
@@ -229,4 +241,35 @@ test('a detection whose file is gone is dropped when read back', () =>
       ['people'],
     );
     assert.equal(second.list()[0].bytes, 6);
+  }));
+
+test('nothing is saved until a detections widget is shown, then across restarts', () =>
+  inFolder(async (dir) => {
+    const images = new DetectionImages({ now: CLOCK, dir });
+    await images.load();
+    assert.equal(await images.add('cam-1', 'people', 1, jpeg(1)), false);
+    assert.deepEqual(images.list(), []);
+    await assert.rejects(readdir(dir), { code: 'ENOENT' });
+
+    await images.enable();
+    assert.equal(await images.add('cam-1', 'people', 2, jpeg(2)), true);
+    // After a restart, the index left says a widget was shown.
+    const restarted = new DetectionImages({ now: CLOCK, dir });
+    await restarted.load();
+    assert.equal(await restarted.add('cam-1', 'motion', 3, jpeg(3)), true);
+    assert.equal(restarted.list().length, 2);
+  }));
+
+test('read again at a reconnection, the detections are not doubled', () =>
+  inFolder(async (dir) => {
+    const images = await shown(new DetectionImages({ now: CLOCK, dir, keep: 2 }));
+    await images.add('cam-1', 'motion', 1, jpeg(1));
+    await images.add('cam-1', 'motion', 2, jpeg(2));
+    await images.load();
+    await images.load();
+    assert.deepEqual(
+      images.list().map((entry) => entry.at),
+      [2, 1],
+    );
+    assert.equal((await jpegFiles(dir)).length, 2);
   }));

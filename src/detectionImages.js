@@ -7,8 +7,9 @@
 // of a detection is saved under `/data`, the one writable place of the
 // container, with the camera, the type and the time.
 //
-// These are pictures of the people who passed by, so they are bounded three
-// ways: the last few images per camera AND per type (a run of motions, a light
+// These are pictures of the people who passed by, so nothing is saved until a
+// detections widget is shown once (a user who never places one keeps no
+// picture), and they are bounded three ways: the last few images per camera AND per type (a run of motions, a light
 // turning on, never pushes a person out), a total size for all the cameras
 // (an NVR has 16 of them), and an age. The images of a camera go with it when
 // it is deleted from Gladys.
@@ -115,6 +116,11 @@ export class DetectionImages {
     /** @type {{ camera: string, kind: string, at: number, key: string, bytes: number }[]} Newest first. */
     this.entries = [];
     this.expiring = false;
+    /**
+     * Whether images are saved: once a detections widget asked for its
+     * content. Its index file existing says so across restarts.
+     */
+    this.enabled = false;
     // The writes run one after the other: two detections a second apart must
     // not write the index at the same time.
     this.queue = Promise.resolve();
@@ -161,9 +167,12 @@ export class DetectionImages {
     } catch (e) {
       if (e.code !== 'ENOENT') {
         logger.warn(`The detection images could not be read, starting empty: ${e.message}`);
+        // There was an index: a widget was shown.
+        this.enabled = true;
       }
       return;
     }
+    this.enabled = true;
     const listed = (
       saved?.version === FILE_VERSION && Array.isArray(saved.entries) ? saved.entries : []
     )
@@ -197,8 +206,15 @@ export class DetectionImages {
       .filter((entry) => sizes.get(entry.key) !== null)
       .map((entry) => ({ ...entry, bytes: sizes.get(entry.key) }));
     // Merged with what this run already recorded: a detection may come in
-    // before the index is read.
-    const entries = prune(newestFirst([...this.entries, ...loaded]), this.bounds, this.now());
+    // before the index is read, and `connected` reads it again at every
+    // reconnection, the same detections being in memory already.
+    const unique = new Map(
+      [...this.entries, ...loaded].map((entry) => [
+        `${entry.camera}\u0000${entry.kind}\u0000${entry.at}\u0000${entry.key}`,
+        entry,
+      ]),
+    );
+    const entries = prune(newestFirst([...unique.values()]), this.bounds, this.now());
     this.entries = entries;
     if (entries.length !== listed.length) {
       // Pruned by age or by a lower bound: the index says so too.
@@ -257,7 +273,7 @@ export class DetectionImages {
    */
   async addNow(camera, kind, at, image) {
     const raw = rawBase64(image);
-    if (!raw) {
+    if (!raw || !this.enabled) {
       return false;
     }
     const key = `${KEY_PREFIX}${createHash('sha1').update(raw).digest('hex').slice(0, 20)}`;
@@ -293,6 +309,28 @@ export class DetectionImages {
       this.writeFailed = true;
       return false;
     }
+  }
+
+  /**
+   * Start saving the images, once a detections widget is shown: writes the
+   * index, which keeps it so after a restart. Never rejects.
+   * @returns {Promise<void>} Resolves once done.
+   * @example
+   * await images.enable();
+   */
+  enable() {
+    const run = this.queue.then(async () => {
+      if (this.enabled) {
+        return;
+      }
+      await mkdir(this.dir, { recursive: true });
+      await this.saveIndex(this.entries);
+      this.enabled = true;
+    });
+    this.queue = run.catch((e) => {
+      logger.warn(`The detection images cannot be saved: ${e.message}`);
+    });
+    return this.queue;
   }
 
   /**

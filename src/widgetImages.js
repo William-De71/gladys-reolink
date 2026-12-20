@@ -93,6 +93,18 @@ export class WidgetImages {
   }
 
   /**
+   * Forget the images of a camera deleted from Gladys: their keys no longer
+   * answer.
+   * @param {string} externalId - The device external id.
+   * @example
+   * images.forget(device.external_id);
+   */
+  forget(externalId) {
+    (this.cameras.get(externalId) || []).forEach((entry) => this.thumbnails.delete(entry.hash));
+    this.cameras.delete(externalId);
+  }
+
+  /**
    * The raw base64 of an image key, as the core asks for it.
    * @param {string} imageKey - A key given by `remember`.
    * @returns {Promise<string>} The raw base64 (no `data:` prefix).

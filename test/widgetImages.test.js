@@ -48,3 +48,14 @@ test('the previous image stays answerable, the one before is dropped', async () 
   // A camera without image has no key.
   assert.equal(images.remember('cam-2', undefined), null);
 });
+
+test('the images of a deleted camera no longer answer', async () => {
+  const images = new WidgetImages({ shrink: async (jpeg) => jpeg });
+  const gone = images.remember('cam-1', imageOf('one'));
+  const kept = images.remember('cam-2', imageOf('two'));
+  await images.get(gone.thumb);
+  images.forget('cam-1');
+  await assert.rejects(images.get(gone.full), /REOLINK_IMAGE_UNKNOWN/);
+  await assert.rejects(images.get(gone.thumb), /REOLINK_IMAGE_UNKNOWN/);
+  await images.get(kept.full);
+});
