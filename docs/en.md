@@ -114,18 +114,18 @@ A camera asleep behind a Home Hub is not offline: its hub says it is there, with
 Three widgets come with the integration:
 
 - **Reolink camera** shows one camera: its last image, its battery, the time of its last detections ("now" during a detection, with the date before today) and its buttons. **New image** takes an image right away; **Turn the spotlight on** or **Turn the spotlight off** follows the real state of the spotlight; **Siren** asks for a confirmation before sounding it, then becomes **Stop the siren**; **Preset** sends a motorized camera to one of its saved positions. Each button only shows when the camera has the function.
-- **Reolink cameras** lists the chosen cameras, or all of them when the **Cameras** field is left empty (8 at most): a thumbnail, the type of the last detection in a coloured badge (motion in light blue, person in orange, vehicle in blue, animal in green, doorbell in red) and below it its time, after **Offline** when the camera no longer answers, before the battery level of a battery camera. **Refresh the images** captures an image of each one right away.
+- **Reolink cameras** lists the chosen cameras, or all of them when the **Cameras** field is left empty (8 at most): a thumbnail, the type of the last detection in a coloured badge (motion in light blue, person in orange, vehicle in blue, animal in green, doorbell in red) and below it its time, after **Offline** when the camera no longer answers, before the battery level of a battery camera. **Refresh the images** captures an image of each camera of the list right away, and of no other.
 - **Reolink detections** shows in large the image taken at the start of a detection, to look back at what happened: the camera image itself is replaced at every refresh (every minute on a wired camera). Above it, the type, the camera, the time (with the date before today) and its place among the detections shown. **Older** and **Newer** move from one detection to the next. The **Camera** and **Type** rows say what is shown, and the buttons of the same name change it (**All** the cameras of the **Cameras** field, or one; **All** the types, or one). Two widgets set to the same cameras share this choice and the image shown; set to different cameras, each one browses on its own. A battery camera below the level where no image is taken adds no image.
 
 Showing a widget never wakes a camera: it shows the last image Gladys received. Only the buttons send a command; an image asked for by a button respects the battery protection, like the button of the configuration. The times and the images of the detections are saved in the integration and survive a restart or an update; nothing is kept of the detections from before this version was installed.
 
 #### The images kept by the Reolink detections widget
 
-These images can show people who passed in front of your cameras. Nothing is kept until a **Reolink detections** widget has been shown. From then on, the integration keeps, for each detection, the image taken at its start, with the camera, the type and the time, and nothing else:
+These images can show people who passed in front of your cameras. They are only saved while a **Reolink detections** widget is in use: nothing is kept until one has been shown, and the saving stops after 30 days without the widget shown, for example once you have removed it from the dashboard. It starts again as soon as a widget is shown. While the saving is on, the integration keeps, for each detection, the image taken at its start, with the camera, the type and the time, and nothing else:
 
 - **where**: in the data folder of the integration, on your Gladys;
 - **how many**: the last 8 images of each type for each camera, so that a run of motions does not push out the image of a person, and 50 MB at most for all the cameras together, the oldest going first;
-- **how long**: 7 days at most;
+- **how long**: 7 days at most, even once the saving has stopped;
 - **deletion**: the images of a camera are deleted when you delete it from Gladys, and all of them when you uninstall the integration.
 
 ### Motorized cameras (PTZ)

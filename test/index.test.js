@@ -239,6 +239,43 @@ test('the overview lists every camera when none is chosen', async () => {
   );
 });
 
+test('the overview refreshes the images of the cameras it lists, no other', async () => {
+  // Ten cameras, more than the widget shows.
+  const others = Array.from({ length: 9 }, (_, i) =>
+    buildDevice(fakeGladys(), {
+      ...camera,
+      name: `Channel ${i}`,
+      uid: `CHANNEL0000000${i}`,
+      platformId: `CHANNEL0000000${i}`,
+    }),
+  );
+  for (const other of others) {
+    await gladys.fake.deviceCreated(other);
+  }
+  try {
+    const settings = { cameras: [] };
+    const shown = await gladys.fake.widgetGet('overview', { settings, language: 'en' });
+    const [list] = shown.data.content.components;
+    assert.equal(list.items.length, 8);
+
+    const before = gladys.fake.cameraImages.length;
+    const ack = await gladys.fake.widgetAction('overview', 'refresh_images', undefined, {
+      settings,
+    });
+    assert.equal(ack.success, true, ack.error);
+    assert.equal(ack.data.message.en, '8 image(s) refreshed.');
+    const names = new Map(gladys.fake.devices.map((entry) => [entry.external_id, entry.name]));
+    assert.deepEqual(
+      gladys.fake.cameraImages.slice(before).map((entry) => names.get(entry.device_external_id)),
+      list.items.map((item) => item.title),
+    );
+  } finally {
+    for (const other of others) {
+      await gladys.fake.deviceDeleted(other);
+    }
+  }
+});
+
 test('the detections widget starts empty, with its four buttons', async () => {
   const ack = await gladys.fake.widgetGet('detections', {
     settings: { cameras: [] },

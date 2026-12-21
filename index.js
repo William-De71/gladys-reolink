@@ -37,6 +37,7 @@ import {
   ALL,
   WIDGETS,
   WIDGET_ACTIONS,
+  OVERVIEW_MAX_CAMERAS,
   WidgetNudger,
   DetectionsBrowser,
   cameraView,
@@ -122,6 +123,10 @@ const detectionLog = new DetectionLog({ file: '/data/detections.json' });
  * image is replaced at every refresh, these are not. Under /data too.
  */
 const detectionImages = new DetectionImages({ dir: '/data/detection-images' });
+
+/** Removes the images past their age, even when no widget looks at them. */
+const detectionImagesExpiry = setInterval(() => detectionImages.expire(), 60 * 60 * 1000);
+detectionImagesExpiry.unref();
 
 /** Where each detections widget stands: its filter and the detection shown. */
 const detectionsBrowser = new DetectionsBrowser();
@@ -1032,9 +1037,7 @@ gladys.onWidgetGet(WIDGETS.CAMERA, async ({ settings, language }) => {
 
 gladys.onWidgetGet(WIDGETS.OVERVIEW, async ({ settings, language }) => {
   widgetLanguage = language || 'en';
-  const views = overviewCameras(await freshDevices(), settings)
-    .map(viewOf)
-    .filter(Boolean);
+  const views = overviewShown(await freshDevices(), settings).map(viewOf);
   return buildOverviewContent(views, widgetLanguage);
 });
 
@@ -1051,6 +1054,22 @@ function overviewCameras(devices, settings) {
   return devices.filter(
     (device) => isCamera(device) && (chosen.length === 0 || chosen.includes(device.external_id)),
   );
+}
+
+/**
+ * The cameras an overview widget lists: the first ones of its setting, as many
+ * as the core shows. Its button captures these only, so that it never wakes a
+ * camera the widget does not show.
+ * @param {object[]} devices - The Gladys devices.
+ * @param {object} settings - The widget settings.
+ * @returns {object[]} The cameras, in the order of the list.
+ * @example
+ * overviewShown(devices, { cameras: [] });
+ */
+function overviewShown(devices, settings) {
+  return overviewCameras(devices, settings)
+    .filter((device) => parsePlatformId(device.external_id))
+    .slice(0, OVERVIEW_MAX_CAMERAS);
 }
 
 gladys.onWidgetGetImage((imageKey) =>
@@ -1079,9 +1098,9 @@ async function detectionsWidget(settings) {
 
 gladys.onWidgetGet(WIDGETS.DETECTIONS, async ({ settings, language }) => {
   widgetLanguage = language || 'en';
-  // The first one shown starts the saving of the images: a user who never
-  // places this widget keeps no picture.
-  await detectionImages.enable();
+  // The images are saved only while this widget is in use: a user who never
+  // places it, or who removed it, keeps no picture.
+  await detectionImages.markShown();
   const { cameras, kinds } = await detectionsWidget(settings);
   return buildDetectionsContent({
     entries: detectionImages.list(),
@@ -1215,7 +1234,7 @@ gladys.onWidgetAction(WIDGETS.OVERVIEW, async (actionKey, params, { settings }) 
   }
   // The cameras the widget shows, captured now as with the configuration
   // button: the interval does not apply, the battery floor does.
-  const cameras = overviewCameras(await freshDevices(), settings);
+  const cameras = overviewShown(await freshDevices(), settings);
   const { published, failures } = await refreshImages(cameras, { force: true });
   const message = refreshResult(published, failures);
   if (failures.length > 0) {
@@ -1351,6 +1370,7 @@ gladys.handleShutdown(async (signal) => {
   stopImageRefresh();
   widgetNudger.stop();
   detectionsNudger.stop();
+  clearInterval(detectionImagesExpiry);
   await detectionLog.flush();
   await detectionImages.flush();
   // Hand the sessions back: the camera keeps them open on its side and only
