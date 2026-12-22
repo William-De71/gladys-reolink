@@ -403,10 +403,11 @@ test('without a password, the connection test names the cameras the search found
 /**
  * A doorbell answering the Reolink API on this machine: its serial changes at
  * every boot, its P2P UID does not.
- * @returns {Promise<object>} `{ port, serial, close }`, `serial` being settable.
+ * @returns {Promise<object>} `{ port, serial, silent, close }`: `serial` and
+ * `silent` (no answer to `GetP2p`) being settable.
  */
 async function fakeDoorbell() {
-  const doorbell = { serial: '141400000000003' };
+  const doorbell = { serial: '141400000000003', silent: false };
   const answers = {
     Login: () => ({ Token: { name: 'TOKEN', leaseTime: 3600 } }),
     Logout: () => ({ rspCode: 200 }),
@@ -422,6 +423,10 @@ async function fakeDoorbell() {
   };
   const server = http.createServer(async (request, response) => {
     const body = JSON.parse(Buffer.concat(await request.toArray()).toString('utf-8') || '[]');
+    if (doorbell.silent && body.some(({ cmd }) => cmd === 'GetP2p')) {
+      request.socket.destroy();
+      return;
+    }
     response.writeHead(200, { 'Content-Type': 'application/json' });
     response.end(
       JSON.stringify(
@@ -500,8 +505,36 @@ test('a camera with several devices is left out of Discover, and the status says
     await gladys.fake.scanRequest();
     assert.deepEqual(offered(), [first.external_id]);
     assert.equal(status().message ?? null, null);
-    await gladys.fake.deviceDeleted(first);
+
+    // A scan where it does not give that UID: never offered as a new camera.
     await gladys.fake.deviceDeleted(second);
+    doorbell.silent = true;
+    await gladys.fake.scanRequest();
+    assert.deepEqual(offered(), []);
+    doorbell.silent = false;
+    await gladys.fake.scanRequest();
+    assert.deepEqual(offered(), [first.external_id]);
+
+    // Never added, it is offered even so: it may be a model that never answers.
+    await gladys.fake.deviceDeleted(first);
+    doorbell.silent = true;
+    await gladys.fake.scanRequest();
+    assert.deepEqual(offered(), ['ext:ext-dev-reolink:camera:141400000000099']);
+
+    // Added under that serial, then recognized: a silent scan keeps its UID.
+    const uidOf = () =>
+      gladys.fake.discoveredDevices[0].params.find((param) => param.name === 'REOLINK_UID').value;
+    const third = deviceOf('141400000000099', 'Doorbell');
+    await gladys.fake.deviceCreated(third);
+    doorbell.silent = false;
+    await gladys.fake.scanRequest();
+    assert.equal(uidOf(), '9527000TESTUID01');
+    gladys.fake.upsertDevice({ ...third, params: gladys.fake.discoveredDevices[0].params });
+    doorbell.silent = true;
+    await gladys.fake.scanRequest();
+    assert.deepEqual(offered(), [third.external_id]);
+    assert.equal(uidOf(), '9527000TESTUID01');
+    await gladys.fake.deviceDeleted(third);
   } finally {
     gladys.fake.config = saved;
     await doorbell.close();
