@@ -130,7 +130,8 @@ sequenceDiagram
 Ein Gerät trägt in seinen Parametern alles, was nötig ist, um seine Kamera zu erreichen (Adresse, Port, Schema, Kanal,
 Fähigkeiten, RTSP-URL, ONVIF-Port): Ein Poll, ein Befehl oder ein Bild braucht nie eine neue Suche. Seine externe ID
 beruht auf der **UID** der Kamera, dann auf ihrer MAC-Adresse, dann auf ihrer IP-Adresse: Sie übersteht eine
-Umbenennung und einen neuen DHCP-Lease.
+Umbenennung und einen neuen DHCP-Lease. Die UID ist die, die die Reolink-App anzeigt, nicht die Seriennummer, die manche
+Modelle bei jedem Neustart ändern; eine unter ihrer Seriennummer hinzugefügte Kamera behält ihr Gerät.
 
 ## Installation
 

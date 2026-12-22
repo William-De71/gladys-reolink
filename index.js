@@ -73,6 +73,7 @@ import {
   apiOff,
   authRefused,
   passwordNeeded,
+  duplicateDevices,
   joinMessages,
   presetList,
   refreshResult,
@@ -482,6 +483,9 @@ function reportMessages(report) {
   if (report.apiOff.length > 0) {
     parts.push(apiOff(report.apiOff));
   }
+  if (report.duplicates.length > 0) {
+    parts.push(duplicateDevices(report.duplicates));
+  }
   return parts;
 }
 
@@ -512,9 +516,14 @@ let discoveryChain = Promise.resolve();
  * const devices = await discover(newDiscoveryReport());
  */
 function discover(report) {
-  const run = discoveryChain.then(() =>
-    buildDiscoveredDevices(gladys, config, report, discoveryOptions()),
-  );
+  const run = discoveryChain.then(async () => {
+    // Gladys updates the address and the UID of a device at each scan without
+    // telling the SDK: read the devices again, a camera is recognized by them.
+    await gladys
+      .getDevices()
+      .catch((e) => logger.debug(`Reading the devices again failed: ${e.message}`));
+    return buildDiscoveredDevices(gladys, config, report, discoveryOptions());
+  });
   discoveryChain = run.catch(() => {});
   return run;
 }
@@ -551,7 +560,11 @@ async function publishDevices() {
     batteryGuard.trackBatteryCamera(device.external_id);
   });
 
-  if (devices.length > 0) {
+  if (report.duplicates.length > 0) {
+    // The camera answers, so the integration is connected, but it is missing
+    // from the Discover tab: this message is where the user learns why.
+    await gladys.setConnectionStatus(true, joinMessages(...reportMessages(report))).catch(() => {});
+  } else if (devices.length > 0) {
     await gladys.setConnectionStatus(true).catch(() => {});
   } else {
     await gladys.setConnectionStatus(false, noCameraMessage(report)).catch(() => {});
@@ -821,6 +834,10 @@ gladys.onAction('test_connection', async () => {
     const report = newDiscoveryReport();
     const devices = await discover(report);
     if (devices.length === 0) {
+      if (report.duplicates.length > 0) {
+        // It answered: what is missing is a choice of the user, not a camera.
+        return joinMessages(...reportMessages(report));
+      }
       fail(noCameraMessage(report, MESSAGES.testNoAnswer));
     }
 
