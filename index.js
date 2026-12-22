@@ -27,9 +27,28 @@ import {
   cameraIds,
   parsePlatformId,
 } from './src/devices.js';
-import { captureImage } from './src/reolink/snapshot.js';
-import { EventWatcher } from './src/reolink/events.js';
+import { captureImage, reencode } from './src/reolink/snapshot.js';
+import { EventWatcher, DETECTION_KINDS } from './src/reolink/events.js';
 import { Reachability } from './src/reolink/reachability.js';
+import { DetectionLog } from './src/reolink/detectionLog.js';
+import { WidgetImages } from './src/widgetImages.js';
+import { DetectionImages } from './src/detectionImages.js';
+import {
+  ALL,
+  WIDGETS,
+  WIDGET_ACTIONS,
+  OVERVIEW_MAX_CAMERAS,
+  WidgetNudger,
+  DetectionsBrowser,
+  cameraView,
+  buildCameraContent,
+  buildOverviewContent,
+  buildDetectionsContent,
+  matchingDetections,
+  browseDetections,
+  isCamera,
+  pick,
+} from './src/widgets.js';
 import { SessionPool } from './src/reolink/sessions.js';
 import { sweepLocalNetwork } from './src/reolink/sweep.js';
 import { BatteryGuard } from './src/reolink/batteryGuard.js';
@@ -57,6 +76,9 @@ import {
   joinMessages,
   presetList,
   refreshResult,
+  WIDGET_TEXTS,
+  widgetDone,
+  widgetFailure,
 } from './src/messages.js';
 
 const gladys = new GladysIntegration();
@@ -89,6 +111,61 @@ const capturesInFlight = new Map();
  * Reolink app.
  */
 const floodlightSettings = new Map();
+
+/**
+ * When each camera last detected something, for the dashboard widgets. Saved
+ * under /data, the only writable place: the times survive a restart.
+ */
+const detectionLog = new DetectionLog({ file: '/data/detections.json' });
+
+/**
+ * The image of the last detections, for the detections widget: the camera
+ * image is replaced at every refresh, these are not. Under /data too.
+ */
+const detectionImages = new DetectionImages({ dir: '/data/detection-images' });
+
+/** Removes the images past their age, even when no widget looks at them. */
+const detectionImagesExpiry = setInterval(() => detectionImages.expire(), 60 * 60 * 1000);
+detectionImagesExpiry.unref();
+
+/** Where each detections widget stands: its filter and the detection shown. */
+const detectionsBrowser = new DetectionsBrowser();
+
+/** The images the dashboard widgets show, by key. */
+const widgetImages = new WidgetImages({
+  // 160 px wide: the overview draws it 48 px wide, sharp on a high-density screen.
+  shrink: (jpeg) => reencode(jpeg, 160, 5, 10000),
+});
+
+/**
+ * The cameras whose siren this run turned on and not yet off, by external id:
+ * the widget offers to stop them whatever Gladys last recorded.
+ */
+const sirensSounding = new Set();
+
+/**
+ * Asks the core to refresh the camera and overview widgets after a new image
+ * or detection. Not the detections widget: the core answers at most 30
+ * contents a minute for the whole integration, and every refresh of a camera
+ * image would spend one of them on a widget it does not change.
+ */
+const widgetNudger = new WidgetNudger({ gladys, keys: [WIDGETS.CAMERA, WIDGETS.OVERVIEW] });
+
+/** Asks the core to refresh the detections widget, once a detection image is saved. */
+const detectionsNudger = new WidgetNudger({ gladys, keys: [WIDGETS.DETECTIONS] });
+
+/**
+ * Publish a new image of a camera, and have the widgets show it.
+ * @param {object} device - The Gladys device.
+ * @param {string} image - The `image/jpg;base64,...` string.
+ * @returns {Promise<void>} Resolves once published.
+ * @example
+ * await publishImage(device, image);
+ */
+async function publishImage(device, image) {
+  await gladys.publishCameraImage(device.external_id, image);
+  widgetNudger.nudge();
+}
 
 /**
  * Tell whether a device is one of the battery/solar cameras.
@@ -250,7 +327,7 @@ async function refreshImages(devices, { force = false } = {}) {
     }
     try {
       const image = await captureDeviceImage(device);
-      await gladys.publishCameraImage(device.external_id, image);
+      await publishImage(device, image);
       published += 1;
     } catch (e) {
       logger.warn(`Refreshing the image of "${device.name}" failed: ${e.message}`);
@@ -331,6 +408,7 @@ const reachability = new Reachability({
     } else {
       logger.warn(`"${device.name}" stopped answering: reported offline`);
     }
+    widgetNudger.nudge();
     await gladys
       .publishSceneEvent(online ? 'camera_online' : 'camera_offline', {
         camera: device.external_id,
@@ -348,9 +426,16 @@ const watcher = new EventWatcher({
   batteryGuard,
   sessions,
   reachability,
-  onDetection: async (device) => {
+  detectionLog,
+  onDetectionChange: () => widgetNudger.nudge(),
+  onDetection: async (device, kind) => {
+    // The time the detection log recorded, so both widgets show the same one.
+    const at = detectionLog.timesOf(device.external_id)[kind] ?? Date.now();
     const image = await captureDeviceImage(device);
-    await gladys.publishCameraImage(device.external_id, image);
+    if (await detectionImages.add(device.external_id, kind, at, image)) {
+      detectionsNudger.nudge();
+    }
+    await publishImage(device, image);
   },
 });
 
@@ -523,6 +608,11 @@ gladys.onSetValue(async (device, feature, value) => {
       }
       case FEATURE_SUFFIXES.SIREN:
         await setSiren(client.api, on, { channel: client.camera.channel });
+        if (on) {
+          sirensSounding.add(device.external_id);
+        } else {
+          sirensSounding.delete(device.external_id);
+        }
         break;
       case FEATURE_SUFFIXES.IR_LIGHTS:
         await setIrLights(client.api, on, { channel: client.camera.channel });
@@ -549,6 +639,9 @@ gladys.onSetValue(async (device, feature, value) => {
         return;
     }
     logger.info(`"${device.name}": ${suffix} set to ${value}`);
+    // The widget buttons of the spotlight and the siren read the new state.
+    devicesRead = null;
+    widgetNudger.nudge();
   } catch (e) {
     // A command that failed may have failed on the session; the next one gets a
     // fresh login rather than repeating the same rejection.
@@ -597,7 +690,7 @@ gladys.onPoll(async (device) => {
 
   try {
     const image = await captureDeviceImage(device);
-    await gladys.publishCameraImage(device.external_id, image);
+    await publishImage(device, image);
     logger.debug(`Image of "${device.name}" refreshed`);
   } catch (e) {
     logger.warn(`Refreshing the image of "${device.name}" failed: ${e.message}`);
@@ -855,11 +948,299 @@ gladys.onSceneAction('take_fresh_image', async (fields) => {
   }
   try {
     const image = await captureDeviceImage(device);
-    await gladys.publishCameraImage(device.external_id, image);
+    await publishImage(device, image);
   } catch (e) {
     logger.warn(`Taking a fresh image of "${device.name}" for a scene failed: ${e.message}`);
     throw new Error(`Taking a fresh image of "${device.name}" failed: ${e.message}`, { cause: e });
   }
+});
+
+// --- Dashboard widgets: one camera, and an overview --------------------------
+// Built from what Gladys and the integration already know (src/widgets.js):
+// showing a dashboard never sends a request to a camera, only the buttons do.
+
+/**
+ * The language of the last dashboard that asked for a widget.
+ *
+ * A widget button tells the integration neither who tapped it nor in which
+ * language, and the core shows its failure as one plain text: this is the best
+ * guess for that text.
+ */
+let widgetLanguage = 'en';
+
+/** The devices asked for within the last 2 s, shared by the widgets. */
+let devicesRead = null;
+
+/**
+ * The devices with the last value of each feature.
+ *
+ * Shared for 2 s: a new image refreshes every widget of every open dashboard at
+ * once, and each would otherwise ask Gladys for all the devices, images
+ * included.
+ * @returns {Promise<object[]>} The devices.
+ * @example
+ * const devices = await freshDevices();
+ */
+function freshDevices() {
+  if (devicesRead && Date.now() - devicesRead.at < 2000) {
+    return devicesRead.promise;
+  }
+  const promise = gladys.getDevices();
+  devicesRead = { at: Date.now(), promise };
+  promise.catch(() => {
+    devicesRead = null;
+  });
+  return promise;
+}
+
+/**
+ * Describe a camera for the widgets.
+ * @param {object} device - The Gladys device.
+ * @returns {object|null} The view (see `cameraView`).
+ * @example
+ * viewOf(device);
+ */
+function viewOf(device) {
+  return cameraView(device, {
+    gladys,
+    images: widgetImages,
+    detectionLog,
+    watcher,
+    reachability,
+    batteryGuard,
+    sirens: sirensSounding,
+  });
+}
+
+/**
+ * The camera a widget is set to, or a failure in the widget's last language.
+ * @param {object} settings - The widget settings.
+ * @returns {Promise<object>} The device.
+ * @example
+ * const device = await widgetCamera(settings);
+ */
+async function widgetCamera(settings) {
+  const devices = await freshDevices();
+  const device = devices.find((entry) => entry.external_id === settings?.camera);
+  if (!device || !isCamera(device)) {
+    throw new Error(pick(WIDGET_TEXTS.cameraGone, widgetLanguage));
+  }
+  return device;
+}
+
+gladys.onWidgetGet(WIDGETS.CAMERA, async ({ settings, language }) => {
+  widgetLanguage = language || 'en';
+  const devices = await freshDevices();
+  const device = devices.find((entry) => entry.external_id === settings?.camera);
+  return buildCameraContent(device && isCamera(device) ? viewOf(device) : null, widgetLanguage);
+});
+
+gladys.onWidgetGet(WIDGETS.OVERVIEW, async ({ settings, language }) => {
+  widgetLanguage = language || 'en';
+  const views = overviewShown(await freshDevices(), settings).map(viewOf);
+  return buildOverviewContent(views, widgetLanguage);
+});
+
+/**
+ * The cameras of an overview widget: the ones chosen, every camera when none is.
+ * @param {object[]} devices - The Gladys devices.
+ * @param {object} settings - The widget settings.
+ * @returns {object[]} The cameras, in the order of Gladys (by name).
+ * @example
+ * overviewCameras(devices, { cameras: [] });
+ */
+function overviewCameras(devices, settings) {
+  const chosen = Array.isArray(settings?.cameras) ? settings.cameras : [];
+  return devices.filter(
+    (device) => isCamera(device) && (chosen.length === 0 || chosen.includes(device.external_id)),
+  );
+}
+
+/**
+ * The cameras an overview widget lists: the first ones of its setting, as many
+ * as the core shows. Its button captures these only, so that it never wakes a
+ * camera the widget does not show.
+ * @param {object[]} devices - The Gladys devices.
+ * @param {object} settings - The widget settings.
+ * @returns {object[]} The cameras, in the order of the list.
+ * @example
+ * overviewShown(devices, { cameras: [] });
+ */
+function overviewShown(devices, settings) {
+  return overviewCameras(devices, settings)
+    .filter((device) => parsePlatformId(device.external_id))
+    .slice(0, OVERVIEW_MAX_CAMERAS);
+}
+
+gladys.onWidgetGetImage((imageKey) =>
+  DetectionImages.owns(imageKey) ? detectionImages.imageOf(imageKey) : widgetImages.get(imageKey),
+);
+
+/**
+ * The cameras of a detections widget and the detection types they have.
+ * @param {object} settings - The widget settings.
+ * @returns {Promise<{ cameras: { id: string, name: string }[], kinds: string[] }>}
+ * The cameras chosen (every camera when none is), and their types, in the
+ * order of the detection rows.
+ * @example
+ * const { cameras, kinds } = await detectionsWidget({ cameras: [] });
+ */
+async function detectionsWidget(settings) {
+  const devices = overviewCameras(await freshDevices(), settings);
+  const has = new Set(
+    devices.flatMap((device) => viewOf(device)?.detections.map((detection) => detection.key) ?? []),
+  );
+  return {
+    cameras: devices.map((device) => ({ id: device.external_id, name: device.name })),
+    kinds: DETECTION_KINDS.map((kind) => kind.key).filter((kind) => has.has(kind)),
+  };
+}
+
+gladys.onWidgetGet(WIDGETS.DETECTIONS, async ({ settings, language }) => {
+  widgetLanguage = language || 'en';
+  // The images are saved only while this widget is in use: a user who never
+  // places it, or who removed it, keeps no picture.
+  await detectionImages.markShown();
+  const { cameras, kinds } = await detectionsWidget(settings);
+  return buildDetectionsContent({
+    entries: detectionImages.list(),
+    state: detectionsBrowser.stateOf(settings),
+    cameras,
+    kinds,
+    language: widgetLanguage,
+  });
+});
+
+gladys.onWidgetAction(WIDGETS.DETECTIONS, async (actionKey, params, { settings, values }) => {
+  const { cameras, kinds } = await detectionsWidget(settings);
+  const state = detectionsBrowser.stateOf(settings);
+  const { list } = matchingDetections(detectionImages.list(), state, cameras, kinds);
+  const browsing = actionKey === WIDGET_ACTIONS.OLDER || actionKey === WIDGET_ACTIONS.NEWER;
+  if (browsing && list.length === 0) {
+    return WIDGET_TEXTS.noDetectionImage;
+  }
+  switch (actionKey) {
+    case WIDGET_ACTIONS.OLDER:
+      // An empty message shows nothing: the image itself changes.
+      return browseDetections(state, list, 1) ? '' : WIDGET_TEXTS.noOlder;
+    case WIDGET_ACTIONS.NEWER:
+      return browseDetections(state, list, -1) ? '' : WIDGET_TEXTS.noNewer;
+    case WIDGET_ACTIONS.FILTER_CAMERA: {
+      // The core checked the value against the options of the form.
+      const camera = String(values?.camera ?? ALL);
+      state.camera = cameras.some((entry) => entry.id === camera) ? camera : ALL;
+      state.shown = null;
+      return '';
+    }
+    case WIDGET_ACTIONS.FILTER_TYPE: {
+      const kind = String(values?.type ?? ALL);
+      state.kind = kinds.includes(kind) ? kind : ALL;
+      state.shown = null;
+      return '';
+    }
+    default:
+      throw new Error(`Unknown widget action "${actionKey}"`);
+  }
+});
+
+gladys.onWidgetAction(WIDGETS.CAMERA, async (actionKey, params, { settings, values }) => {
+  const device = await widgetCamera(settings);
+  // An older core drops the preset form and sends no values: nothing to move to.
+  const presetId = Number(values?.preset);
+  if (actionKey === WIDGET_ACTIONS.PRESET && !(Number.isInteger(presetId) && presetId > 0)) {
+    throw new Error(pick(WIDGET_TEXTS.presetNeeded, widgetLanguage));
+  }
+  try {
+    return await runCameraAction(actionKey, device, presetId);
+  } catch (e) {
+    logger.warn(`The widget button "${actionKey}" of "${device.name}" failed: ${e.message}`);
+    throw new Error(pick(widgetFailure(device.name, e), widgetLanguage), { cause: e });
+  } finally {
+    // The core asks for the content again right after a button: it must not
+    // get the devices read before the button changed them.
+    devicesRead = null;
+  }
+});
+
+/**
+ * Record the siren state in Gladys, which keeps what was commanded (the siren
+ * has no readable state): the dashboard switch then matches the widget.
+ * @param {object} device - The camera.
+ * @param {number} value - 1 sounding, 0 stopped.
+ * @returns {Promise<void>} Resolves once published.
+ * @example
+ * await publishSirenState(device, 1);
+ */
+async function publishSirenState(device, value) {
+  const siren = viewOf(device)?.siren;
+  if (siren) {
+    await gladys.publishState(siren.featureId, value).catch(() => {});
+  }
+  widgetNudger.nudge();
+}
+
+/**
+ * Run a button of the one-camera widget.
+ * @param {string} actionKey - The button.
+ * @param {object} device - The camera.
+ * @param {number} presetId - The preset chosen, for the preset button.
+ * @returns {Promise<object>} The toast.
+ * @example
+ * await runCameraAction('take_image', device);
+ */
+async function runCameraAction(actionKey, device, presetId) {
+  if (actionKey === WIDGET_ACTIONS.TAKE_IMAGE) {
+    // As the scene action: asked for, so the interval does not apply and a
+    // sleeping camera is woken; the battery floor still does.
+    await publishImage(device, await captureDeviceImage(device));
+    return widgetDone('imageTaken', device.name);
+  }
+  const client = sessions.for(device, config);
+  if (!client) {
+    throw new Error('REOLINK_CAMERA_ADDRESS_UNKNOWN');
+  }
+  try {
+    switch (actionKey) {
+      case WIDGET_ACTIONS.SIREN: {
+        await setSiren(client.api, true, { channel: client.camera.channel });
+        sirensSounding.add(device.external_id);
+        await publishSirenState(device, 1);
+        return widgetDone('sirenOn', device.name);
+      }
+      case WIDGET_ACTIONS.SIREN_STOP: {
+        await setSiren(client.api, false, { channel: client.camera.channel });
+        sirensSounding.delete(device.external_id);
+        await publishSirenState(device, 0);
+        return widgetDone('sirenOff', device.name);
+      }
+      case WIDGET_ACTIONS.PRESET: {
+        await goToPreset(client.api, presetId, { channel: client.camera.channel });
+        const preset = viewOf(device)?.presets.find((entry) => entry.id === presetId);
+        return widgetDone('presetMoving', device.name, preset?.name ?? String(presetId));
+      }
+      default:
+        throw new Error(`REOLINK_UNKNOWN_WIDGET_ACTION:${actionKey}`);
+    }
+  } catch (e) {
+    // As for the dashboard switches: the next command gets a fresh login.
+    sessions.drop(device);
+    throw e;
+  }
+}
+
+gladys.onWidgetAction(WIDGETS.OVERVIEW, async (actionKey, params, { settings }) => {
+  if (actionKey !== WIDGET_ACTIONS.REFRESH_IMAGES) {
+    throw new Error(`Unknown widget action "${actionKey}"`);
+  }
+  // The cameras the widget shows, captured now as with the configuration
+  // button: the interval does not apply, the battery floor does.
+  const cameras = overviewShown(await freshDevices(), settings);
+  const { published, failures } = await refreshImages(cameras, { force: true });
+  const message = refreshResult(published, failures);
+  if (failures.length > 0) {
+    throw new Error(pick(message, widgetLanguage));
+  }
+  return message;
 });
 
 // --- A camera was just added by the user -------------------------------------
@@ -876,6 +1257,9 @@ gladys.onDeviceCreated(async (device) => {
   // The SDK already forgot what publishChangedStates sent; the watcher keeps
   // its own memory of the battery and detections, forgotten here too.
   watcher.forgetDevice(device.external_id);
+  // Its camera filter lists the new camera: read the devices again for it.
+  devicesRead = null;
+  detectionsNudger.nudge();
   if (isBatteryDevice(device)) {
     batteryGuard.trackBatteryCamera(device.external_id);
   }
@@ -895,10 +1279,26 @@ gladys.onDeviceCreated(async (device) => {
   }
   try {
     const image = await captureDeviceImage(device);
-    await gladys.publishCameraImage(device.external_id, image);
+    await publishImage(device, image);
   } catch (e) {
     logger.warn(`Capturing the first image of "${device.name}" failed: ${e.message}`);
   }
+});
+
+// --- A camera was deleted by the user ----------------------------------------
+// Its detection images are pictures of the people who passed by: they go with
+// it. The ones of a camera deleted while the integration was stopped go at the
+// next start (`connected`).
+gladys.onDeviceDeleted(async (device) => {
+  // This camera only: a list of the devices still there, read right after a
+  // start, could be empty and would take the other cameras with it.
+  detectionLog.forget(device.external_id);
+  widgetImages.forget(device.external_id);
+  await detectionImages.forget(device.external_id);
+  // The widgets no longer list it: read the devices again for them.
+  devicesRead = null;
+  widgetNudger.nudge();
+  detectionsNudger.nudge();
 });
 
 // --- Configuration updated by the user ---------------------------------------
@@ -920,8 +1320,13 @@ gladys.onConfigUpdated(async () => {
 // --- Connection lifecycle ----------------------------------------------------
 gladys.on('connected', async () => {
   try {
+    await detectionLog.load();
+    await detectionImages.load();
     // Load the devices the user created, so the event watcher knows what to poll.
     const devices = await gladys.getDevices();
+    const present = new Set(devices.map((device) => device.external_id));
+    detectionLog.keepOnly(present);
+    await detectionImages.keepOnly(present);
     await publishDevices();
     if (isConfigured(config)) {
       // Thresholds before anything captures, and battery models declared before
@@ -963,6 +1368,11 @@ gladys.handleShutdown(async (signal) => {
   logger.info(`Received ${signal} -> graceful shutdown`);
   watcher.stop();
   stopImageRefresh();
+  widgetNudger.stop();
+  detectionsNudger.stop();
+  clearInterval(detectionImagesExpiry);
+  await detectionLog.flush();
+  await detectionImages.flush();
   // Hand the sessions back: the camera keeps them open on its side and only
   // accepts a handful, so a restart would otherwise find them all taken.
   sessions.reset();

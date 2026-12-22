@@ -54,10 +54,12 @@ Documentation utilisateur : [English](docs/en.md) · [Français](docs/fr.md) · 
   batterie ne s'épuise et ne réveille jamais une caméra que son hub signale en veille.
 - **Actions de configuration** : tester la connexion (ce que sait faire chaque caméra, ONVIF, RTSP), lister les
   positions PTZ, rafraîchir toutes les images.
-- **Quatre langues** pour l'écran de configuration et les résultats des actions : anglais, français, allemand,
-  espagnol.
-
-L'intégration ne déclare pas de widget de tableau de bord : les caméras utilisent le widget caméra de Gladys.
+- **Widgets du tableau de bord** : **Caméra Reolink** (image, batterie, heures des détections, boutons du projecteur,
+  de la sirène et des préréglages), **Caméras Reolink** (une liste avec la dernière détection de chaque caméra) et
+  **Détections Reolink** (les images des dernières détections, gardées sous `/data`, limitées et effacées avec leur
+  caméra). Les afficher ne réveille jamais une caméra.
+- **Quatre langues** pour l'écran de configuration, les widgets et les résultats des actions : anglais, français,
+  allemand, espagnol.
 
 ## Architecture
 

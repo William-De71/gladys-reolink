@@ -677,5 +677,110 @@
         }
       ]
     }
+  ],
+  "widgets": [
+    {
+      "key": "camera",
+      "label": {
+        "en": "Reolink camera",
+        "fr": "Caméra Reolink",
+        "de": "Reolink-Kamera",
+        "es": "Cámara Reolink"
+      },
+      "description": {
+        "en": "The image of one camera, its battery, its last detections and its buttons.",
+        "fr": "L'image d'une caméra, sa batterie, ses dernières détections et ses boutons.",
+        "de": "Das Bild einer Kamera, ihr Akku, ihre letzten Erkennungen und ihre Tasten.",
+        "es": "La imagen de una cámara, su batería, sus últimas detecciones y sus botones."
+      },
+      "icon": "video",
+      "settings": [
+        {
+          "key": "camera",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Camera",
+            "fr": "Caméra",
+            "de": "Kamera",
+            "es": "Cámara"
+          },
+          "required": true
+        }
+      ],
+      "action_timeout_seconds": 60
+    },
+    {
+      "key": "overview",
+      "label": {
+        "en": "Reolink cameras",
+        "fr": "Caméras Reolink",
+        "de": "Reolink-Kameras",
+        "es": "Cámaras Reolink"
+      },
+      "description": {
+        "en": "Your cameras in a list: image, last detection, battery or offline.",
+        "fr": "Vos caméras en liste : image, dernière détection, batterie ou hors ligne.",
+        "de": "Ihre Kameras in einer Liste: Bild, letzte Erkennung, Akku oder offline.",
+        "es": "Sus cámaras en una lista: imagen, última detección, batería o sin conexión."
+      },
+      "icon": "grid",
+      "settings": [
+        {
+          "key": "cameras",
+          "type": "multi_select",
+          "source": "devices",
+          "label": {
+            "en": "Cameras",
+            "fr": "Caméras",
+            "de": "Kameras",
+            "es": "Cámaras"
+          },
+          "description": {
+            "en": "Empty: every camera.",
+            "fr": "Vide : toutes les caméras.",
+            "de": "Leer: alle Kameras.",
+            "es": "Vacío: todas las cámaras."
+          }
+        }
+      ],
+      "action_timeout_seconds": 120
+    },
+    {
+      "key": "detections",
+      "label": {
+        "en": "Reolink detections",
+        "fr": "Détections Reolink",
+        "de": "Reolink-Erkennungen",
+        "es": "Detecciones Reolink"
+      },
+      "description": {
+        "en": "The images of the last detections, to look back at what happened.",
+        "fr": "Les images des dernières détections, pour revoir ce qui s'est passé.",
+        "de": "Die Bilder der letzten Erkennungen, um nachzusehen, was passiert ist.",
+        "es": "Las imágenes de las últimas detecciones, para volver a ver lo que pasó."
+      },
+      "icon": "eye",
+      "settings": [
+        {
+          "key": "cameras",
+          "type": "multi_select",
+          "source": "devices",
+          "label": {
+            "en": "Cameras",
+            "fr": "Caméras",
+            "de": "Kameras",
+            "es": "Cámaras"
+          },
+          "description": {
+            "en": "Empty: every camera.",
+            "fr": "Vide : toutes les caméras.",
+            "de": "Leer: alle Kameras.",
+            "es": "Vacío: todas las cámaras."
+          }
+        }
+      ],
+      "action_timeout_seconds": 10
+    }
   ]
 }

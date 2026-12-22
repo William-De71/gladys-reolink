@@ -109,6 +109,25 @@ Wenn **Reolink: Erkennung** auslöst, ist das Kamerabild bereits das der Erkennu
 
 Eine schlafende Kamera hinter einem Home Hub ist nicht offline: Ihr Hub meldet sie als vorhanden, ohne sie zu wecken. Eine Kamera, die schon beim Start der Integration nicht antwortete, löst nichts aus, damit sie nicht bei jedem Neustart oder Update erneut gemeldet wird. Eine Kamera, die ihre Erkennungen über ONVIF sendet, gilt als erreichbar, solange ihr Stream funktioniert: Ihr Ausfall wird erst bemerkt, wenn der Stream fehlschlägt und die regelmäßige Prüfung übernimmt, was länger als eine Minute dauern kann.
 
+### Dashboard-Widgets
+
+Die Integration bringt drei Widgets für das Dashboard mit:
+
+- **Reolink-Kamera** zeigt eine Kamera: ihr letztes Bild, ihren Akku, die Uhrzeit ihrer letzten Erkennungen („jetzt“ während einer Erkennung, vor heute zusätzlich das Datum) und ihre Tasten. **Neues Bild** nimmt sofort ein Bild auf; **Scheinwerfer einschalten** oder **Scheinwerfer ausschalten** folgt dem tatsächlichen Zustand des Scheinwerfers; **Sirene** fragt vor dem Auslösen nach einer Bestätigung und wird dann zu **Sirene stoppen**; **Position** fährt eine motorisierte Kamera zu einer ihrer gespeicherten Positionen. Jede Taste erscheint nur, wenn die Kamera die Funktion hat.
+- **Reolink-Kameras** listet die gewählten Kameras auf, oder alle, wenn das Feld **Kameras** leer bleibt (höchstens 8): ein Vorschaubild, der Typ der letzten Erkennung in einem farbigen Badge (Bewegung hellblau, Person orange, Fahrzeug blau, Tier grün, Türklingel rot) und darunter ihre Uhrzeit, davor **Offline**, wenn die Kamera nicht mehr antwortet, danach der Akkustand einer Akkukamera. **Bilder aktualisieren** nimmt sofort ein Bild von jeder Kamera der Liste auf, und von keiner anderen.
+- **Reolink-Erkennungen** zeigt groß das Bild, das zu Beginn einer Erkennung aufgenommen wurde, um nachzusehen, was passiert ist: Das Kamerabild selbst wird bei jeder Aktualisierung ersetzt (jede Minute bei einer kabelgebundenen Kamera). Darüber stehen der Typ, die Kamera, die Uhrzeit (vor heute zusätzlich das Datum) und ihre Stelle unter den angezeigten Erkennungen. **Älter** und **Neuer** wechseln von einer Erkennung zur nächsten. Die Zeilen **Kamera** und **Typ** sagen, was angezeigt wird, und die gleichnamigen Tasten ändern es (**Alle** Kameras des Felds **Kameras** oder eine; **Alle** Typen oder einer). Zwei Widgets mit denselben Kameras teilen diese Auswahl und das angezeigte Bild; mit verschiedenen Kameras blättert jedes für sich. Eine Akkukamera unter der Schwelle, ab der kein Bild mehr aufgenommen wird, fügt kein Bild hinzu.
+
+Ein Widget anzuzeigen weckt nie eine Kamera: Es zeigt das letzte Bild, das Gladys erhalten hat. Nur die Tasten senden einen Befehl; ein von einer Taste angefordertes Bild beachtet den Akkuschutz, wie die Taste der Konfiguration. Die Uhrzeiten und Bilder der Erkennungen werden in der Integration gespeichert und überstehen einen Neustart oder ein Update; von den Erkennungen vor der Installation dieser Version wird nichts aufbewahrt.
+
+#### Die Bilder, die das Widget Reolink-Erkennungen aufbewahrt
+
+Diese Bilder können Personen zeigen, die an Ihren Kameras vorbeigegangen sind. Sie werden nur gespeichert, solange ein Widget **Reolink-Erkennungen** genutzt wird: Nichts wird aufbewahrt, bevor eines angezeigt wurde, und das Speichern endet nach 30 Tagen ohne Anzeige des Widgets, zum Beispiel wenn Sie es vom Dashboard entfernt haben. Es beginnt wieder, sobald ein Widget angezeigt wird. Solange gespeichert wird, bewahrt die Integration für jede Erkennung das zu ihrem Beginn aufgenommene Bild auf, mit der Kamera, dem Typ und der Uhrzeit, und sonst nichts:
+
+- **wo**: im Datenordner der Integration, auf Ihrem Gladys;
+- **wie viele**: die letzten 8 Bilder jedes Typs für jede Kamera, damit eine Folge von Bewegungen das Bild einer Person nicht verdrängt, und höchstens 50 MB für alle Kameras zusammen, die ältesten zuerst;
+- **wie lange**: höchstens 7 Tage, auch wenn das Speichern beendet ist;
+- **Löschen**: Die Bilder einer Kamera werden gelöscht, wenn Sie sie aus Gladys entfernen, und alle, wenn Sie die Integration deinstallieren.
+
 ### Motorisierte Kameras (PTZ)
 
 - **Bewegen** zeigt Pfeile im Dashboard. Jeder Druck bewegt die Kamera um einen kleinen Schritt, der von selbst stoppt — eine Szene, die eine Bewegung sendet, lässt die Kamera nie weiterdrehen. Eine Kamera mit reinem Zoomobjektiv erhält nur die Zoomtasten.

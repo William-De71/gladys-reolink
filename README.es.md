@@ -54,10 +54,12 @@ Documentación de usuario: [English](docs/en.md) · [Français](docs/fr.md) · [
   se agote y nunca despierta una cámara que su hub indica como dormida.
 - **Acciones de configuración**: probar la conexión (qué sabe hacer cada cámara, ONVIF, RTSP), listar las posiciones
   PTZ, actualizar todas las imágenes.
-- **Cuatro idiomas** para la pantalla de configuración y los resultados de las acciones: inglés, francés, alemán,
-  español.
-
-La integración no declara ningún widget de panel propio: las cámaras usan el widget de cámara de Gladys.
+- **Widgets del panel**: **Cámara Reolink** (imagen, batería, horas de las detecciones, botones del foco, la sirena y
+  las posiciones), **Cámaras Reolink** (una lista con la última detección de cada cámara) y **Detecciones Reolink** (las
+  imágenes de las últimas detecciones, guardadas en `/data`, limitadas y borradas con su cámara). Mostrarlos nunca
+  despierta una cámara.
+- **Cuatro idiomas** para la pantalla de configuración, los widgets y los resultados de las acciones: inglés,
+  francés, alemán, español.
 
 ## Arquitectura
 

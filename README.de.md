@@ -54,10 +54,12 @@ Benutzerdokumentation: [English](docs/en.md) · [Français](docs/fr.md) · [Deut
   nie eine Kamera weckt, die ihr Hub als schlafend meldet.
 - **Konfigurationsaktionen**: Verbindung testen (was jede Kamera kann, ONVIF, RTSP), PTZ-Positionen auflisten, alle
   Bilder aktualisieren.
-- **Vier Sprachen** für den Konfigurationsbildschirm und die Ergebnisse der Aktionen: Englisch, Französisch, Deutsch,
-  Spanisch.
-
-Die Integration deklariert kein eigenes Dashboard-Widget: Die Kameras nutzen das Kamera-Widget von Gladys.
+- **Dashboard-Widgets**: **Reolink-Kamera** (Bild, Akku, Uhrzeiten der Erkennungen, Tasten für Scheinwerfer, Sirene
+  und Positionen), **Reolink-Kameras** (eine Liste mit der letzten Erkennung jeder Kamera) und **Reolink-Erkennungen**
+  (die Bilder der letzten Erkennungen, unter `/data` aufbewahrt, begrenzt und mit ihrer Kamera gelöscht). Sie
+  anzuzeigen weckt nie eine Kamera.
+- **Vier Sprachen** für den Konfigurationsbildschirm, die Widgets und die Ergebnisse der Aktionen: Englisch,
+  Französisch, Deutsch, Spanisch.
 
 ## Architektur
 
