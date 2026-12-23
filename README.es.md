@@ -130,7 +130,9 @@ sequenceDiagram
 Un dispositivo lleva en sus parámetros todo lo necesario para alcanzar su cámara (dirección, puerto, esquema, canal,
 capacidades, URL RTSP, puerto ONVIF): un poll, un comando o una imagen nunca necesitan un nuevo descubrimiento. Su
 identificador externo se basa en el **UID** de la cámara, luego en su dirección MAC y luego en su dirección IP:
-sobrevive a un cambio de nombre y a una nueva concesión DHCP.
+sobrevive a un cambio de nombre y a una nueva concesión DHCP. El UID es el que muestra la aplicación Reolink, no el
+número de serie, que algunos modelos cambian en cada reinicio; una cámara añadida con su número de serie conserva su
+dispositivo.
 
 ## Instalación
 

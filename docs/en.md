@@ -191,5 +191,13 @@ The positions are read when the camera is discovered. Run a scan again after sav
 **A camera behind my Home Hub does not appear.**
 The hub only lists the cameras it can currently reach. Check that the camera is powered and in range of the hub, then run a scan again.
 
+**A camera comes back as a new device after a reboot.**
+Some cameras, such as the Video Doorbell PoE, change their serial number at every start. The integration now recognizes them by the UID shown in the Reolink app, which does not change. After updating the integration, open **Discover** and run a scan: the camera you already added turns to "Already added" and keeps its history, your scenes and your widgets. Before that scan, Discover may still offer it as new: do not add anything.
+
+If Gladys already created several devices for the same camera, keep the one you want, delete the others in the **Devices** tab, then run a scan again.
+
+**A camera does not appear in Discover.**
+First open the **Configuration** tab: a message at the top of the page may tell you why. A camera that matches several of your devices waits for you to choose which one to keep: the message gives their names, and the camera is not offered until then, so that one more device is not created. Your devices keep working. Once the others are deleted, run a scan again: the device you kept is recognized, and the message goes away. In the other cases, see "If a camera is not found" above.
+
 **A battery camera added before version 1.4.0 has no Charging feature.**
 The feature is new: open **Discover**, run a scan and **update** the camera. The feature is added; the existing ones, their history and your scenes are kept.

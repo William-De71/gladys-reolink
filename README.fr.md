@@ -130,7 +130,8 @@ sequenceDiagram
 Un appareil porte dans ses paramètres tout ce qu'il faut pour joindre sa caméra (adresse, port, schéma, canal,
 capacités, URL RTSP, port ONVIF) : un poll, une commande ou une image n'exige jamais de nouvelle découverte. Son
 identifiant externe repose sur l'**UID** de la caméra, puis son adresse MAC, puis son adresse IP : il survit à un
-renommage et à un changement de bail DHCP.
+renommage et à un changement de bail DHCP. L'UID est celui qu'affiche l'application Reolink, pas le numéro de série, que
+certains modèles changent à chaque redémarrage ; une caméra ajoutée sous son numéro de série garde son appareil.
 
 ## Installation
 

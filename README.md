@@ -127,7 +127,9 @@ sequenceDiagram
 
 A device carries everything needed to reach its camera in its params (address, port, scheme, channel, capabilities,
 RTSP URL, ONVIF port), so a poll, a command or an image never needs a new discovery. Its external id is built on the
-camera **UID**, then its MAC, then its address: it survives a rename and a DHCP lease change.
+camera **UID**, then its MAC, then its address: it survives a rename and a DHCP lease change. The UID is the one the
+Reolink app shows, not the serial number, which some models change at every reboot; a camera added under its serial
+number keeps its device.
 
 ## Installation
 

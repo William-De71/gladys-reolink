@@ -455,6 +455,209 @@ export function channelPlatformId(entry, host) {
 }
 
 /**
+ * What tells a UID of the Reolink app from the serial older versions stored in
+ * `REOLINK_UID`: 16 letters and digits, where a serial is a number.
+ */
+const APP_UID = /^(?=.*[A-Z])[0-9A-Z]{16}$/;
+
+/**
+ * Read the UID the Reolink app shows (Info → UID), from `GetP2p`.
+ *
+ * The serial of `GetDevInfo` is not always fixed: on the Video Doorbell PoE
+ * (firmware v3.0.0.6460) it changes at every boot, and a camera identified by
+ * it comes back from a power cut as a new device. The P2P UID does not change.
+ * @param {object} api - The API client of the host.
+ * @returns {Promise<string|null>} The UID, or null when the camera has none.
+ * @throws {Error} When the camera does not answer, even the second time (see
+ * `sendBatch`): it may have one, see `adoptKnownDevices`.
+ * @example
+ * await readP2pUid(api); // '95270005ZBCDEFGH'
+ */
+export async function readP2pUid(api) {
+  const value = await api.send('GetP2p');
+  const uid = value?.P2p?.uid;
+  return isUsableIdentity(uid) ? String(uid).trim() : null;
+}
+
+/**
+ * The identity of a host, and the one it had before the P2P UID was read.
+ *
+ * A camera reached directly prefers its P2P UID to its serial. Not a Home Hub
+ * or an NVR: the UID of each of its cameras comes from its channel list, and
+ * its own identity builds the `<host>-ch<n>` ids of the cameras that hide
+ * theirs, which must never move.
+ * @param {object} identity - What is known about the host.
+ * @param {object} identity.candidate - What discovery knew about the address.
+ * @param {object} identity.devInfo - The `DevInfo` of the host.
+ * @param {string|null} identity.p2pUid - Its P2P UID, see `readP2pUid`.
+ * @param {boolean} identity.multiChannel - Whether the host fronts several cameras.
+ * @returns {{ uid: string|null, legacyUid: string|null }} The UID to use, and
+ * the one versions before the P2P UID used.
+ * @example
+ * hostIdentity({ candidate: {}, devInfo: { serial: '141400000000003' }, p2pUid: '9527000ABCDEFGHJ', multiChannel: false });
+ */
+export function hostIdentity({ candidate, devInfo, p2pUid, multiChannel }) {
+  const legacyUid = [candidate.uid, devInfo.serial].find(isUsableIdentity) || null;
+  if (multiChannel) {
+    return { uid: legacyUid, legacyUid };
+  }
+  // The UID announced over UDP first: it already identifies the cameras that
+  // answer the broadcast, whose ids must not change.
+  const uid = [candidate.uid, p2pUid, devInfo.serial].find(isUsableIdentity) || null;
+  return { uid, legacyUid };
+}
+
+/**
+ * Give each camera the device the user already created for it, when the id it
+ * would get today is not that device's.
+ *
+ * A camera now identified by its P2P UID keeps the external id it was created
+ * with, so its history, scenes and widgets stay. In order, each step for every
+ * camera before the next one:
+ *   1. the device whose `REOLINK_UID` is its P2P UID (adopted before);
+ *   2. the device it had before the P2P UID was read, under its serial (or MAC,
+ *      or address): an exact match, taken directly;
+ *   3. a device on the same address, channel and model, for a serial that
+ *      changed since. Never the device of another camera, on this address
+ *      because of a DHCP lease: one that already carries a UID of the Reolink
+ *      app (step 1 would have found it, were it this camera's), or the former
+ *      device of another camera of the scan.
+ * Found once, a device gets the P2P UID in its params, and step 1 finds it from
+ * then on.
+ *
+ * When several devices qualify in step 3 (duplicates created by the changing
+ * serial), none is chosen: the user decides which one to keep. Until then the
+ * camera is left out, because offering it as new would only add one more
+ * duplicate, and `report.duplicates` names the devices.
+ *
+ * A camera that did not answer when asked for its P2P UID (`p2pUidUnread`) only
+ * has the serial of this boot. When no device has that id but one is on the same
+ * address, channel and model, it is left out of this scan too: that device is
+ * most likely its own, and the next scan tells. With no such device it is
+ * offered as usual, or a model that never answers could not be added. Recognized
+ * by its serial, it keeps the UID its device already has.
+ * @param {object} gladys - The SDK instance, which namespaces the ids.
+ * @param {object[]} cameras - The resolved cameras; their `platformId` may change.
+ * @param {object[]} [devices] - The devices the user created.
+ * @param {object} [report] - Collects the duplicates (see `newDiscoveryReport`).
+ * @returns {object[]} The cameras to offer: the same ones, without those that
+ * wait for the user to choose between duplicates, or for the next scan.
+ * @example
+ * const cameras = adoptKnownDevices(gladys, resolved, gladys.devices, report);
+ */
+export function adoptKnownDevices(
+  gladys,
+  cameras,
+  devices = gladys.devices || [],
+  report = newDiscoveryReport(),
+) {
+  const ours = devices.filter((device) => parsePlatformId(device.external_id) !== null);
+  const normalized = (value) =>
+    String(value || '')
+      .trim()
+      .toUpperCase();
+  const deviceIdOf = (platformId) => cameraIds(gladys, platformId).device;
+  const formerIdOf = (camera) =>
+    camera.legacyPlatformId ? deviceIdOf(camera.legacyPlatformId) : null;
+
+  // A device already matching a camera's id belongs to that camera.
+  const claimed = new Set(
+    cameras
+      .map((camera) => deviceIdOf(camera.platformId))
+      .filter((id) => ours.some((device) => device.external_id === id)),
+  );
+  let waiting = cameras.filter(
+    (camera) => normalized(camera.p2pUid) && !claimed.has(deviceIdOf(camera.platformId)),
+  );
+
+  const hasUidOf = (device, camera) =>
+    normalized(getParam(device, DEVICE_PARAMS.UID)) === normalized(camera.p2pUid);
+  const adopt = (camera, device) => {
+    if (!hasUidOf(device, camera)) {
+      logger.info(
+        `"${device.name}" is now recognized by the UID of the Reolink app, which does not change when the camera reboots`,
+      );
+    }
+    camera.platformId = parsePlatformId(device.external_id);
+    claimed.add(device.external_id);
+  };
+  // One step for every camera still waiting: `matches` tells whether a device
+  // nobody claimed is the camera's.
+  const adoptExact = (matches) => {
+    waiting = waiting.filter((camera) => {
+      const device = ours.find(
+        (entry) => !claimed.has(entry.external_id) && matches(entry, camera),
+      );
+      if (device) {
+        adopt(camera, device);
+      }
+      return !device;
+    });
+  };
+  adoptExact(hasUidOf);
+  adoptExact((device, camera) => device.external_id === formerIdOf(camera));
+
+  const seenUids = new Set(cameras.map((camera) => normalized(camera.p2pUid)).filter(Boolean));
+  // The camera of that UID may be off: it does not have to be in the scan.
+  const isIdentified = (device) => {
+    const uid = normalized(getParam(device, DEVICE_PARAMS.UID));
+    return APP_UID.test(uid) || seenUids.has(uid);
+  };
+  const atSamePlace = (device, camera) =>
+    !getParam(device, DEVICE_PARAMS.HOST_UID) &&
+    getParam(device, DEVICE_PARAMS.IP) === camera.ip &&
+    Number(getParam(device, DEVICE_PARAMS.CHANNEL) ?? DEFAULT_CHANNEL) === camera.channel &&
+    (getParam(device, DEVICE_PARAMS.MODEL) || '') === (camera.model || '');
+  const formerIds = new Set(cameras.map(formerIdOf).filter(Boolean));
+  const leftOut = new Set();
+  waiting.forEach((camera) => {
+    const candidates = ours.filter(
+      (device) =>
+        !claimed.has(device.external_id) &&
+        !formerIds.has(device.external_id) &&
+        !isIdentified(device) &&
+        atSamePlace(device, camera),
+    );
+    if (candidates.length > 1) {
+      const names = candidates.map((device) => device.name);
+      logger.warn(
+        `${names.map((name) => `"${name}"`).join(', ')} match the same camera (${camera.model || 'Reolink'} at ${camera.ip}). It is left out of the Discover tab until only one is left: delete the others, then search again. The one kept will be recognized from then on, even after a reboot.`,
+      );
+      report.duplicates.push({ model: camera.model || 'Reolink', ip: camera.ip, names });
+      leftOut.add(camera);
+    } else if (candidates.length === 1) {
+      adopt(camera, candidates[0]);
+    }
+  });
+
+  cameras
+    .filter((camera) => camera.p2pUidUnread)
+    .forEach((camera) => {
+      const own = ours.find((entry) => entry.external_id === deviceIdOf(camera.platformId));
+      if (own) {
+        // Recognized by its serial: publishing it as the UID would erase the one
+        // that finds the device after the next reboot.
+        const uid = normalized(getParam(own, DEVICE_PARAMS.UID));
+        camera.uid = APP_UID.test(uid) ? uid : camera.uid;
+        return;
+      }
+      // Under the serial of this boot it may look new while its device is right
+      // there: missing from one scan beats a duplicate.
+      const device = ours.find(
+        (entry) => !claimed.has(entry.external_id) && atSamePlace(entry, camera),
+      );
+      if (device) {
+        logger.warn(
+          `The camera at ${camera.ip} did not answer when asked for its UID. It is probably "${device.name}": it is left out of this scan rather than offered as a new camera. Search again.`,
+        );
+        leftOut.add(camera);
+      }
+    });
+
+  return cameras.filter((camera) => !leftOut.has(camera));
+}
+
+/**
  * Resolve ONE camera sitting on one channel of a host.
  *
  * Every command here names its channel: behind a hub the same address answers
@@ -467,6 +670,8 @@ export function channelPlatformId(entry, host) {
  * @param {object} context.account - The credentials for this address.
  * @param {boolean} context.multiChannel - Whether the host fronts several cameras.
  * @param {object} [context.netPorts] - The RTSP/ONVIF servers of the host.
+ * @param {string|null} [context.p2pUid] - Its P2P UID, see `readP2pUid`.
+ * @param {boolean} [context.p2pUidUnread] - It did not answer when asked for it.
  * @param {object} config - The normalized configuration.
  * @param {object} entry - The channel, from `listChannels`.
  * @returns {Promise<object|null>} The resolved camera, or null.
@@ -474,7 +679,7 @@ export function channelPlatformId(entry, host) {
  * await resolveChannel(context, config, { channel: 1 });
  */
 export async function resolveChannel(
-  { api, candidate, devInfo, account, multiChannel, netPorts },
+  { api, candidate, devInfo, account, multiChannel, netPorts, p2pUid = null, p2pUidUnread = false },
   config,
   entry,
 ) {
@@ -518,8 +723,9 @@ export async function resolveChannel(
     Boolean(ports.onvifPort) &&
     !capabilities.includes(CAPABILITIES.BATTERY);
 
+  const identity = hostIdentity({ candidate, devInfo, p2pUid, multiChannel });
   const host = {
-    uid: [candidate.uid, devInfo.serial].find(isUsableIdentity) || null,
+    uid: identity.uid,
     mac: candidate.mac || null,
     ip: candidate.ip,
   };
@@ -553,6 +759,15 @@ export async function resolveChannel(
   };
 
   camera.platformId = multiChannel ? channelPlatformId(entry, host) : platformIdOf(camera);
+  if (p2pUid && identity.uid === p2pUid) {
+    // What `adoptKnownDevices` needs to find the device created before the P2P
+    // UID was read, under the id of that time.
+    camera.p2pUid = p2pUid;
+    camera.legacyPlatformId = platformIdOf({ ...camera, uid: identity.legacyUid });
+  }
+  if (p2pUidUnread) {
+    camera.p2pUidUnread = true;
+  }
   camera.streamUrl = buildRtspUrl(camera, account, config.stream_quality);
 
   logger.info(
@@ -615,7 +830,27 @@ export async function resolveCameras(candidate, config, report = newDiscoveryRep
     // Once per ADDRESS: the servers belong to the host, a hub serves the RTSP
     // streams of all its cameras on one port.
     const netPorts = await readNetPorts(api).catch(() => null);
-    const context = { api, candidate, devInfo, account, multiChannel, netPorts };
+    // A hub has no use for it, see `hostIdentity`.
+    let p2pUid = null;
+    let p2pUidUnread = false;
+    if (!multiChannel) {
+      try {
+        p2pUid = await readP2pUid(api);
+      } catch (e) {
+        logger.debug(`Reading the P2P UID of ${candidate.ip} failed: ${e.message}`);
+        p2pUidUnread = true;
+      }
+    }
+    const context = {
+      api,
+      candidate,
+      devInfo,
+      account,
+      multiChannel,
+      netPorts,
+      p2pUid,
+      p2pUidUnread,
+    };
 
     // Sequential on purpose, unlike the per-address parallelism above: these
     // all share ONE session on ONE device, and firing a dozen batches at a hub
@@ -669,13 +904,15 @@ export async function resolveCameras(candidate, config, report = newDiscoveryRep
  * lets the connection test and the integration status say WHY a camera is
  * missing, instead of a generic "no camera found". `apiOff` holds the Reolink
  * devices the network sweep found with HTTP and HTTPS off, `passwordNeeded`
- * the Reolink devices found while no username or password is filled in.
- * @returns {{ unreachable: string[], authRefused: string[], apiOff: string[], passwordNeeded: string[] }} The empty report.
+ * the Reolink devices found while no username or password is filled in,
+ * `duplicates` the cameras left out because several devices of the user match
+ * them (see `adoptKnownDevices`).
+ * @returns {{ unreachable: string[], authRefused: string[], apiOff: string[], passwordNeeded: string[], duplicates: Array<{ model: string, ip: string, names: string[] }> }} The empty report.
  * @example
  * const report = newDiscoveryReport();
  */
 export function newDiscoveryReport() {
-  return { unreachable: [], authRefused: [], apiOff: [], passwordNeeded: [] };
+  return { unreachable: [], authRefused: [], apiOff: [], passwordNeeded: [], duplicates: [] };
 }
 
 /**
@@ -781,7 +1018,16 @@ export async function buildDiscoveredDevices(
 
   reportApiOff(apiOff, candidates, report);
 
-  const resolved = dedupePlatformIds(perAddress.flat().filter((camera) => camera !== null));
+  // Before the dedupe: the id a camera ends up with is the one of the device the
+  // user created for it, which the dedupe must then see.
+  const resolved = dedupePlatformIds(
+    adoptKnownDevices(
+      gladys,
+      perAddress.flat().filter((camera) => camera !== null),
+      gladys.devices || [],
+      report,
+    ),
+  );
   return resolved.map((camera) => buildDevice(gladys, camera));
 }
 

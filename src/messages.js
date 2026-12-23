@@ -206,6 +206,33 @@ export function apiOff(addresses) {
 }
 
 /**
+ * Name the devices that are the same camera, created again after each reboot.
+ *
+ * The camera is left out of the Discover tab until the user keeps one device:
+ * this message is the only place where its absence is explained.
+ * @param {Array<{ model: string, ip: string, names: string[] }>} duplicates -
+ * One entry per camera, with the names of its devices.
+ * @returns {object} The multi-language message.
+ * @example
+ * duplicateDevices([{ model: 'Reolink Video Doorbell PoE', ip: '192.168.1.42', names: ['Doorbell', 'Doorbell 2'] }]);
+ */
+export function duplicateDevices(duplicates) {
+  const list = (open, close) =>
+    duplicates
+      .map(
+        ({ model, ip, names }) =>
+          `${names.map((name) => `${open}${name}${close}`).join(', ')} (${model}, ${ip})`,
+      )
+      .join(' ; ');
+  return {
+    en: `Several devices match the same camera: ${list('"', '"')}. Keep the one you want, delete the others in the Devices tab, then run a scan in the Discover tab. Until then, this camera does not appear in Discover.`,
+    fr: `Plusieurs appareils correspondent à la même caméra : ${list('« ', ' »')}. Gardez celui que vous voulez, supprimez les autres dans l'onglet Appareils, puis lancez un scan dans l'onglet Découverte. D'ici là, cette caméra n'apparaît pas dans Découverte.`,
+    de: `Mehrere Geräte gehören zur selben Kamera: ${list('„', '“')}. Behalten Sie das gewünschte Gerät, löschen Sie die anderen im Tab „Geräte“ und starten Sie dann eine Suche im Tab „Entdecken“. Bis dahin erscheint diese Kamera nicht unter „Entdecken“.`,
+    es: `Varios dispositivos corresponden a la misma cámara: ${list('«', '»')}. Conserve el que quiera, elimine los demás en la pestaña Dispositivos y lance una búsqueda en la pestaña Descubrir. Hasta entonces, esta cámara no aparece en Descubrir.`,
+  };
+}
+
+/**
  * Put several multi-language messages one after the other.
  * @param {...object} messages - Messages `{ en, fr, de, es }`.
  * @returns {object} One message, the sentences of each language joined.

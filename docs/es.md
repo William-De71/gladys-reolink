@@ -191,5 +191,13 @@ Las posiciones se leen al descubrir la cámara. Vuelva a lanzar una búsqueda de
 **Una cámara de mi Home Hub no aparece.**
 El hub solo lista las cámaras que puede alcanzar en ese momento. Compruebe que la cámara está alimentada y al alcance del hub, y vuelva a lanzar una búsqueda.
 
+**Una cámara vuelve a aparecer como un dispositivo nuevo después de un reinicio.**
+Algunas cámaras, como la Video Doorbell PoE, cambian de número de serie en cada arranque. La integración las reconoce ahora por el UID que muestra la aplicación Reolink, que no cambia. Después de actualizar la integración, abra **Descubrir** y lance una búsqueda: la cámara ya añadida pasa a «Ya añadido» y conserva su historial, sus escenas y sus widgets. Antes de esa búsqueda, Descubrir todavía puede ofrecerla como nueva: no añada nada.
+
+Si Gladys ya ha creado varios dispositivos para la misma cámara, conserve el que quiera, elimine los demás en la pestaña **Dispositivos** y vuelva a lanzar una búsqueda.
+
+**Una cámara no aparece en Descubrir.**
+Abra primero la pestaña **Configuración**: un mensaje en la parte superior de la página puede indicarle el motivo. Una cámara que corresponde a varios de sus dispositivos espera a que elija cuál conservar: el mensaje da sus nombres, y la cámara no se ofrece hasta entonces, para no crear un dispositivo más. Sus dispositivos siguen funcionando. Una vez eliminados los demás, vuelva a lanzar una búsqueda: el dispositivo conservado se reconoce y el mensaje desaparece. En los demás casos, consulte «Si no se encuentra una cámara» más arriba.
+
 **Una cámara con batería añadida antes de la versión 1.4.0 no tiene la función Cargando.**
 La función es nueva: abra **Descubrir**, lance una búsqueda y **actualice** la cámara. La función se añade; las existentes, su historial y sus escenas se conservan.

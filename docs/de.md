@@ -191,5 +191,13 @@ Die Positionen werden beim Entdecken der Kamera gelesen. Starten Sie erneut eine
 **Eine Kamera meines Home Hubs erscheint nicht.**
 Der Hub listet nur die Kameras auf, die er gerade erreichen kann. Prüfen Sie, ob die Kamera Strom hat und in Reichweite des Hubs ist, und starten Sie dann erneut eine Suche.
 
+**Eine Kamera erscheint nach einem Neustart als neues Gerät.**
+Manche Kameras, etwa die Video Doorbell PoE, ändern ihre Seriennummer bei jedem Start. Die Integration erkennt sie jetzt an der UID, die in der Reolink-App angezeigt wird und sich nicht ändert. Öffnen Sie nach dem Update der Integration **Entdecken** und starten Sie eine Suche: Die bereits hinzugefügte Kamera wechselt zu „Bereits hinzugefügt“ und behält ihren Verlauf, Ihre Szenen und Ihre Widgets. Vor dieser Suche kann „Entdecken“ sie noch als neu anbieten: Fügen Sie nichts hinzu.
+
+Wenn Gladys bereits mehrere Geräte für dieselbe Kamera angelegt hat, behalten Sie das gewünschte Gerät, löschen Sie die anderen im Tab **Geräte** und starten Sie dann erneut eine Suche.
+
+**Eine Kamera erscheint nicht unter „Entdecken“.**
+Öffnen Sie zuerst den Tab **Konfiguration**: Eine Meldung oben auf der Seite kann den Grund nennen. Eine Kamera, die zu mehreren Ihrer Geräte passt, wartet darauf, dass Sie entscheiden, welches Sie behalten: Die Meldung nennt die Namen der Geräte, und die Kamera wird bis dahin nicht angeboten, damit kein weiteres Gerät entsteht. Ihre Geräte funktionieren weiter. Starten Sie erneut eine Suche, sobald die anderen gelöscht sind: Das behaltene Gerät wird erkannt, und die Meldung verschwindet. In den anderen Fällen siehe „Wenn eine Kamera nicht gefunden wird“ weiter oben.
+
 **Eine vor Version 1.4.0 hinzugefügte Akkukamera hat keine Funktion „Wird geladen“.**
 Die Funktion ist neu: Öffnen Sie **Entdecken**, starten Sie eine Suche und **aktualisieren** Sie die Kamera. Die Funktion wird hinzugefügt; die bestehenden Funktionen, ihr Verlauf und Ihre Szenen bleiben erhalten.
